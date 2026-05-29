@@ -1,0 +1,20 @@
+{
+  "name": "voice-calendar-assistant",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A browser-based Chinese voice calendar assistant for adding, deleting, viewing and reminding events.",
+  "type": "module",
+  "scripts": {
+    "start": "node scripts/serve.mjs",
+    "test": "node tests/parser.test.mjs"
+  },
+  "keywords": [
+    "calendar",
+    "voice",
+    "web-speech-api",
+    "assistant"
+  ],
+  "author": "",
+  "license": "MIT",
+  "devDependencies": {}
+}

@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>声历 Voice Calendar</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Voice-first Calendar Assistant</p>
+          <h1>声历</h1>
+          <p class="subtitle">
+            用中文自然语音添加、删除、查看日程，并在浏览器内获得提醒。
+          </p>
+        </div>
+        <div class="status-card">
+          <span id="supportBadge" class="badge">检测语音能力中</span>
+          <p id="clock" class="clock">--:--</p>
+          <p class="muted">本地存储，不上传日程内容</p>
+        </div>
+      </section>
+
+      <section class="panel voice-panel">
+        <div class="voice-actions">
+          <button id="voiceButton" class="primary-button" type="button">开始说话</button>
+          <button id="stopVoiceButton" class="secondary-button" type="button">停止</button>
+        </div>
+        <div class="transcript-box">
+          <p class="label">识别 / 输入内容</p>
+          <textarea
+            id="commandInput"
+            rows="3"
+            placeholder="例如：明天下午三点提醒我参加项目评审；查看今天日程；删除明天的项目评审"
+          ></textarea>
+          <button id="runTextButton" class="secondary-button full" type="button">执行文字命令</button>
+        </div>
+        <p id="assistantReply" class="assistant-reply">我已准备好，请说出你的日程需求。</p>
+      </section>
+
+      <section class="quick-examples">
+        <button class="example-chip" data-command="明天下午三点提醒我参加项目评审">明天下午三点提醒我参加项目评审</button>
+        <button class="example-chip" data-command="半小时后提醒我喝水">半小时后提醒我喝水</button>
+        <button class="example-chip" data-command="查看今天日程">查看今天日程</button>
+        <button class="example-chip" data-command="删除明天的项目评审">删除明天的项目评审</button>
+      </section>
+
+      <section class="dashboard">
+        <article class="panel">
+          <div class="section-heading">
+            <div>
+              <p class="label">Upcoming</p>
+              <h2>接下来日程</h2>
+            </div>
+            <select id="rangeFilter" aria-label="日程范围">
+              <option value="today">今天</option>
+              <option value="tomorrow">明天</option>
+              <option value="week" selected>未来 7 天</option>
+              <option value="all">全部</option>
+            </select>
+          </div>
+          <div id="eventList" class="event-list"></div>
+        </article>
+
+        <article class="panel">
+          <div class="section-heading">
+            <div>
+              <p class="label">Intent Log</p>
+              <h2>最近语音理解</h2>
+            </div>
+          </div>
+          <ol id="intentLog" class="intent-log"></ol>
+        </article>
+      </section>
+    </main>
+
+    <script type="module" src="./src/app.js"></script>
+  </body>
+</html>

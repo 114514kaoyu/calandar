@@ -1,0 +1,337 @@
+import { parseCommand } from "./parser.js";
+import {
+  addEvent,
+  createEvent,
+  deleteMatchingEvents,
+  dueEvents,
+  filterEvents,
+  loadEvents,
+  markReminded,
+  saveEvents,
+  toDateKey,
+} from "./storage.js";
+
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+const synth = window.speechSynthesis;
+
+const state = {
+  events: loadEvents(),
+  log: [],
+  recognition: null,
+  isListening: false,
+};
+
+const elements = {
+  supportBadge: document.querySelector("#supportBadge"),
+  clock: document.querySelector("#clock"),
+  voiceButton: document.querySelector("#voiceButton"),
+  stopVoiceButton: document.querySelector("#stopVoiceButton"),
+  commandInput: document.querySelector("#commandInput"),
+  runTextButton: document.querySelector("#runTextButton"),
+  assistantReply: document.querySelector("#assistantReply"),
+  eventList: document.querySelector("#eventList"),
+  intentLog: document.querySelector("#intentLog"),
+  rangeFilter: document.querySelector("#rangeFilter"),
+};
+
+init();
+
+function init() {
+  updateClock();
+  setInterval(updateClock, 1000);
+  setupSpeechRecognition();
+  bindEvents();
+  render();
+  setInterval(checkReminders, 15000);
+  checkReminders();
+}
+
+function setupSpeechRecognition() {
+  if (!SpeechRecognition) {
+    elements.supportBadge.textContent = "当前浏览器不支持语音识别";
+    elements.supportBadge.classList.add("warning");
+    elements.voiceButton.disabled = true;
+    return;
+  }
+
+  const recognition = new SpeechRecognition();
+  recognition.lang = "zh-CN";
+  recognition.interimResults = true;
+  recognition.continuous = false;
+
+  recognition.onstart = () => {
+    state.isListening = true;
+    elements.voiceButton.classList.add("listening");
+    elements.voiceButton.textContent = "正在聆听";
+    setReply("请说出你的日程命令，例如：明天下午三点提醒我参加项目评审。", false);
+  };
+
+  recognition.onresult = (event) => {
+    const transcript = Array.from(event.results)
+      .map((result) => result[0].transcript)
+      .join("");
+    elements.commandInput.value = transcript;
+
+    const lastResult = event.results[event.results.length - 1];
+    if (lastResult.isFinal) {
+      runCommand(transcript);
+    }
+  };
+
+  recognition.onerror = (event) => {
+    stopListeningUi();
+    setReply(`语音识别遇到问题：${event.error}。你也可以直接输入文字命令。`);
+  };
+
+  recognition.onend = stopListeningUi;
+  state.recognition = recognition;
+  elements.supportBadge.textContent = "支持语音识别与播报";
+}
+
+function bindEvents() {
+  elements.voiceButton.addEventListener("click", async () => {
+    await requestNotificationPermission();
+    if (!state.recognition) return;
+    state.recognition.start();
+  });
+
+  elements.stopVoiceButton.addEventListener("click", () => {
+    if (state.recognition && state.isListening) state.recognition.stop();
+  });
+
+  elements.runTextButton.addEventListener("click", () => {
+    runCommand(elements.commandInput.value);
+  });
+
+  elements.commandInput.addEventListener("keydown", (event) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      runCommand(elements.commandInput.value);
+    }
+  });
+
+  elements.rangeFilter.addEventListener("change", renderEvents);
+
+  document.querySelectorAll(".example-chip").forEach((chip) => {
+    chip.addEventListener("click", () => {
+      elements.commandInput.value = chip.dataset.command;
+      runCommand(chip.dataset.command);
+    });
+  });
+}
+
+function runCommand(text) {
+  const intent = parseCommand(text);
+  addLog(intent);
+
+  if (intent.type === "add") {
+    handleAdd(intent);
+  } else if (intent.type === "delete") {
+    handleDelete(intent);
+  } else if (intent.type === "list") {
+    handleList(intent);
+  } else {
+    setReply(intent.reason || "抱歉，我没有理解这条命令。请尝试说：明天下午三点提醒我开会。");
+  }
+
+  render();
+}
+
+function handleAdd(intent) {
+  if (intent.missing) {
+    setReply(intent.reply || "这条添加命令还不完整。");
+    return;
+  }
+
+  const event = createEvent(intent.title, intent.startAt);
+  state.events = addEvent(state.events, event);
+  persist();
+  setReply(`已添加：${event.title}，时间是 ${formatDateTime(event.startAt)}。`);
+}
+
+function handleDelete(intent) {
+  if (!intent.keyword && !intent.dateScope) {
+    setReply("请告诉我要删除哪一天或哪个关键词的日程，例如：删除明天的项目评审。");
+    return;
+  }
+
+  const result = deleteMatchingEvents(state.events, intent);
+  state.events = result.kept;
+  persist();
+
+  if (result.deleted.length === 0) {
+    setReply("没有找到匹配的日程。");
+    return;
+  }
+
+  const titles = result.deleted.map((event) => event.title).join("、");
+  setReply(`已删除 ${result.deleted.length} 个日程：${titles}。`);
+}
+
+function handleList(intent) {
+  const events = eventsForIntent(intent);
+  if (events.length === 0) {
+    setReply("这个范围内暂无日程。");
+    return;
+  }
+
+  const summary = events
+    .slice(0, 4)
+    .map((event) => `${formatDateTime(event.startAt)}，${event.title}`)
+    .join("；");
+  setReply(`找到 ${events.length} 个日程：${summary}${events.length > 4 ? "。" : ""}`);
+}
+
+function eventsForIntent(intent) {
+  if (intent.dateScope) {
+    return state.events.filter((event) => toDateKey(new Date(event.startAt)) === intent.dateScope);
+  }
+  return filterEvents(state.events, intent.scope === "all" ? "all" : intent.scope);
+}
+
+async function requestNotificationPermission() {
+  if (!("Notification" in window) || Notification.permission !== "default") return;
+  await Notification.requestPermission();
+}
+
+function checkReminders() {
+  const due = dueEvents(state.events);
+  if (!due.length) return;
+
+  for (const event of due) {
+    const message = `提醒：${event.title}，时间到了。`;
+    setReply(message);
+    if ("Notification" in window && Notification.permission === "granted") {
+      new Notification("声历提醒", { body: message });
+    }
+  }
+
+  state.events = markReminded(
+    state.events,
+    due.map((event) => event.id),
+  );
+  persist();
+  renderEvents();
+}
+
+function addLog(intent) {
+  state.log = [
+    {
+      id: Date.now(),
+      type: intent.type,
+      text: intent.rawText || elements.commandInput.value,
+      confidence: intent.confidence,
+    },
+    ...state.log,
+  ].slice(0, 6);
+}
+
+function render() {
+  renderEvents();
+  renderLog();
+}
+
+function renderEvents() {
+  const events = filterEvents(state.events, elements.rangeFilter.value);
+  if (!events.length) {
+    elements.eventList.innerHTML = '<div class="empty">当前范围内暂无日程。试试说“明天下午三点提醒我参加项目评审”。</div>';
+    return;
+  }
+
+  elements.eventList.innerHTML = events
+    .map(
+      (event) => `
+        <article class="event-card">
+          <div>
+            <h3 class="event-title">${escapeHtml(event.title)}</h3>
+            <p class="event-time">${formatDateTime(event.startAt)}${event.reminded ? " · 已提醒" : ""}</p>
+          </div>
+          <button class="delete-event" type="button" data-id="${event.id}">删除</button>
+        </article>
+      `,
+    )
+    .join("");
+
+  elements.eventList.querySelectorAll(".delete-event").forEach((button) => {
+    button.addEventListener("click", () => {
+      const event = state.events.find((item) => item.id === button.dataset.id);
+      state.events = state.events.filter((item) => item.id !== button.dataset.id);
+      persist();
+      render();
+      if (event) setReply(`已删除：${event.title}。`);
+    });
+  });
+}
+
+function renderLog() {
+  if (!state.log.length) {
+    elements.intentLog.innerHTML = "<li>还没有命令记录。</li>";
+    return;
+  }
+
+  elements.intentLog.innerHTML = state.log
+    .map(
+      (item) => `
+        <li>
+          <strong>${intentLabel(item.type)} · 置信度 ${Math.round((item.confidence || 0) * 100)}%</strong>
+          ${escapeHtml(item.text)}
+        </li>
+      `,
+    )
+    .join("");
+}
+
+function persist() {
+  saveEvents(state.events);
+}
+
+function setReply(message, speak = true) {
+  elements.assistantReply.textContent = message;
+  if (speak && synth) {
+    synth.cancel();
+    const utterance = new SpeechSynthesisUtterance(message);
+    utterance.lang = "zh-CN";
+    utterance.rate = 1.04;
+    synth.speak(utterance);
+  }
+}
+
+function stopListeningUi() {
+  state.isListening = false;
+  elements.voiceButton.classList.remove("listening");
+  elements.voiceButton.textContent = "开始说话";
+}
+
+function updateClock() {
+  elements.clock.textContent = new Intl.DateTimeFormat("zh-CN", {
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date());
+}
+
+function formatDateTime(value) {
+  return new Intl.DateTimeFormat("zh-CN", {
+    month: "long",
+    day: "numeric",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(value));
+}
+
+function intentLabel(type) {
+  return {
+    add: "新增日程",
+    delete: "删除日程",
+    list: "查看日程",
+    unknown: "未识别",
+  }[type] || "未知";
+}
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
+}

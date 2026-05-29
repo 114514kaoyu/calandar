@@ -1,0 +1,290 @@
+const ADD_WORDS = ["提醒", "添加", "新增", "安排", "创建", "记录"];
+const DELETE_WORDS = ["删除", "取消", "移除", "删掉"];
+const LIST_WORDS = ["查看", "查询", "看看", "读一下", "有什么", "日程", "安排"];
+
+const NUMBER_WORDS = {
+  零: 0,
+  一: 1,
+  二: 2,
+  两: 2,
+  三: 3,
+  四: 4,
+  五: 5,
+  六: 6,
+  七: 7,
+  八: 8,
+  九: 9,
+  十: 10,
+};
+
+export function parseCommand(rawText, now = new Date()) {
+  const text = normalizeText(rawText);
+  if (!text) {
+    return { type: "unknown", confidence: 0, reason: "没有识别到有效内容" };
+  }
+
+  if (hasAny(text, DELETE_WORDS)) {
+    return parseDeleteCommand(text, now);
+  }
+
+  if (looksLikeListCommand(text)) {
+    return parseListCommand(text, now);
+  }
+
+  if (hasAny(text, ADD_WORDS) || parseDateTime(text, now).date) {
+    return parseAddCommand(text, now);
+  }
+
+  return {
+    type: "unknown",
+    confidence: 0.2,
+    rawText,
+    reason: "暂时只支持添加、删除、查看日程和提醒",
+  };
+}
+
+export function normalizeText(text) {
+  return String(text || "")
+    .trim()
+    .replace(/[，。！？、,.!?]/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function parseAddCommand(text, now) {
+  const parsedTime = parseDateTime(text, now);
+  if (!parsedTime.date) {
+    return {
+      type: "add",
+      confidence: 0.45,
+      rawText: text,
+      missing: "time",
+      reply: "我听到了要添加提醒，但还缺少具体时间。",
+    };
+  }
+
+  const title = extractTitle(text, parsedTime.matchedText);
+  if (!title) {
+    return {
+      type: "add",
+      confidence: 0.5,
+      rawText: text,
+      missing: "title",
+      reply: "我听到了时间，但还缺少提醒内容。",
+    };
+  }
+
+  return {
+    type: "add",
+    confidence: 0.86,
+    rawText: text,
+    title,
+    startAt: parsedTime.date.toISOString(),
+    matchedTime: parsedTime.matchedText,
+  };
+}
+
+function parseDeleteCommand(text, now) {
+  const parsedTime = parseDateTime(text, now);
+  let keyword = text;
+  for (const word of DELETE_WORDS) {
+    keyword = keyword.replace(word, " ");
+  }
+  keyword = stripTimeWords(keyword, parsedTime.matchedText)
+    .trim()
+    .replace(/^的/, "")
+    .replace(/提醒|日程|安排|事件/g, " ")
+    .trim();
+
+  return {
+    type: "delete",
+    confidence: keyword || parsedTime.date ? 0.78 : 0.45,
+    rawText: text,
+    keyword,
+    dateScope: parsedTime.date ? dateKey(parsedTime.date) : null,
+    matchedTime: parsedTime.matchedText,
+  };
+}
+
+function parseListCommand(text, now) {
+  let scope = "all";
+  if (/今天|今日/.test(text)) scope = "today";
+  if (/明天|明日/.test(text)) scope = "tomorrow";
+  if (/后天/.test(text)) scope = "dayAfterTomorrow";
+  if (/本周|这周|未来一周|七天|7天/.test(text)) scope = "week";
+
+  const parsedTime = parseDateTime(text, now);
+  return {
+    type: "list",
+    confidence: 0.82,
+    rawText: text,
+    scope,
+    dateScope: parsedTime.date ? dateKey(parsedTime.date) : null,
+  };
+}
+
+function looksLikeListCommand(text) {
+  if (hasAny(text, ["查看", "查询", "看看", "读一下"])) return true;
+  return /今天|明天|本周|未来.*(日程|安排|提醒)/.test(text) && hasAny(text, LIST_WORDS);
+}
+
+export function parseDateTime(text, now = new Date()) {
+  const relative = parseRelativeTime(text, now);
+  if (relative.date) return relative;
+
+  const date = new Date(now);
+  date.setSeconds(0, 0);
+  let matchedText = "";
+
+  if (/后天/.test(text)) {
+    date.setDate(date.getDate() + 2);
+    matchedText += "后天";
+  } else if (/明天|明日/.test(text)) {
+    date.setDate(date.getDate() + 1);
+    matchedText += text.match(/明天|明日/)?.[0] || "";
+  } else if (/今天|今日/.test(text)) {
+    matchedText += text.match(/今天|今日/)?.[0] || "";
+  }
+
+  const monthDay = text.match(/(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))月(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))[号日]?/);
+  if (monthDay) {
+    const month = numberFromMixed(monthDay[1] || monthDay[2]);
+    const day = numberFromMixed(monthDay[3] || monthDay[4]);
+    if (month && day) {
+      date.setMonth(month - 1, day);
+      matchedText += monthDay[0];
+    }
+  }
+
+  const weekday = parseWeekday(text, now);
+  if (weekday) {
+    date.setFullYear(weekday.getFullYear(), weekday.getMonth(), weekday.getDate());
+    matchedText += weekday.matchedText;
+  }
+
+  const time = parseClockTime(text);
+  if (time) {
+    date.setHours(time.hour, time.minute, 0, 0);
+    matchedText += time.matchedText;
+  } else if (matchedText) {
+    date.setHours(9, 0, 0, 0);
+  }
+
+  if (!matchedText) {
+    return { date: null, matchedText: "" };
+  }
+
+  if (date <= now && !monthDay && !weekday && !/今天|今日/.test(text)) {
+    date.setDate(date.getDate() + 1);
+  }
+
+  return { date, matchedText };
+}
+
+function parseRelativeTime(text, now) {
+  const match = text.match(/(?:(\d+)|([一二两三四五六七八九十半]{1,3}))(分钟|小时|天|周)后/);
+  if (!match) return { date: null, matchedText: "" };
+
+  const amountText = match[1] || match[2];
+  const amount = numberFromMixed(amountText);
+  if (!amount) return { date: null, matchedText: "" };
+
+  const date = new Date(now);
+  if (amountText === "半" && match[3] === "小时") date.setMinutes(date.getMinutes() + 30);
+  if (match[3] === "分钟") date.setMinutes(date.getMinutes() + amount);
+  if (amountText !== "半" && match[3] === "小时") date.setHours(date.getHours() + amount);
+  if (match[3] === "天") date.setDate(date.getDate() + amount);
+  if (match[3] === "周") date.setDate(date.getDate() + amount * 7);
+  date.setSeconds(0, 0);
+
+  return { date, matchedText: match[0] };
+}
+
+function parseClockTime(text) {
+  const match = text.match(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))(?:点|:|：)(?:(\d{1,2})|([一二两三四五六七八九十半]{1,3}))?/);
+  if (!match) return null;
+
+  const period = match[1] || "";
+  let hour = numberFromMixed(match[2] || match[3]);
+  let minute = match[4] || match[5] ? numberFromMixed(match[4] || match[5]) : 0;
+
+  if (period.includes("下午") || period.includes("晚上") || period.includes("今晚")) {
+    if (hour < 12) hour += 12;
+  }
+  if (period.includes("凌晨") && hour === 12) {
+    hour = 0;
+  }
+  if (period.includes("中午") && hour < 11) {
+    hour += 12;
+  }
+
+  if (hour > 23 || minute > 59) return null;
+  return { hour, minute, matchedText: match[0] };
+}
+
+function parseWeekday(text, now) {
+  const match = text.match(/(下周|这周|本周|周|星期)([一二三四五六日天])/);
+  if (!match) return null;
+
+  const target = "日天".includes(match[2]) ? 0 : NUMBER_WORDS[match[2]];
+  const current = now.getDay();
+  let diff = target - current;
+  if (match[1] === "下周") diff += 7;
+  if ((match[1] === "周" || match[1] === "星期") && diff <= 0) diff += 7;
+
+  const date = new Date(now);
+  date.setDate(date.getDate() + diff);
+  return Object.assign(date, { matchedText: match[0] });
+}
+
+function extractTitle(text, matchedTime) {
+  let title = stripTimeWords(text, matchedTime);
+  for (const word of ADD_WORDS) {
+    title = title.replace(word, " ");
+  }
+  title = title
+    .trim()
+    .replace(/^(我|帮我|请|请帮我|记得|要|需要)/g, " ")
+    .replace(/^(参加|去|进行|处理|完成)(?=.)/, "$1")
+    .replace(/日程|事件|安排/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return title;
+}
+
+function stripTimeWords(text, matchedTime = "") {
+  return text
+    .replace(matchedTime, " ")
+    .replace(/今天|今日|明天|明日|后天/g, " ")
+    .replace(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*[一二两三四五六七八九十\d]{1,3}(点|:|：)[一二两三四五六七八九十半\d]{0,3}/g, " ")
+    .replace(/[一二两三四五六七八九十\d]+(分钟|小时|天|周)后/g, " ")
+    .replace(/[一二两三四五六七八九十\d]{1,3}月[一二两三四五六七八九十\d]{1,3}[号日]?/g, " ")
+    .replace(/(下周|这周|本周|周|星期)[一二三四五六日天]/g, " ")
+    .replace(/\s+/g, " ");
+}
+
+function hasAny(text, words) {
+  return words.some((word) => text.includes(word));
+}
+
+function numberFromMixed(value) {
+  if (!value) return 0;
+  if (value === "半") return 30;
+  if (/^\d+$/.test(value)) return Number(value);
+  if (value.length === 1) return NUMBER_WORDS[value] ?? 0;
+  if (value === "十") return 10;
+  if (value.startsWith("十")) return 10 + (NUMBER_WORDS[value[1]] || 0);
+  if (value.includes("十")) {
+    const [tens, ones] = value.split("十");
+    return (NUMBER_WORDS[tens] || 1) * 10 + (NUMBER_WORDS[ones] || 0);
+  }
+  return 0;
+}
+
+function dateKey(date) {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
