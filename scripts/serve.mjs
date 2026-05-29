@@ -1,4 +1,4 @@
-import { createReadStream, existsSync } from "node:fs";
+import { createReadStream, existsSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import { extname, join, normalize } from "node:path";
 
@@ -18,12 +18,17 @@ createServer((request, response) => {
   const requestedPath = normalize(decodeURIComponent(url.pathname)).replace(/^(\.\.[/\\])+/, "");
   let filePath = join(root, requestedPath === "/" ? "index.html" : requestedPath);
 
-  if (!existsSync(filePath)) {
+  if (!existsSync(filePath) || statSync(filePath).isDirectory()) {
     filePath = join(root, "index.html");
   }
 
   response.setHeader("Content-Type", types[extname(filePath)] || "application/octet-stream");
-  createReadStream(filePath).pipe(response);
+  createReadStream(filePath)
+    .on("error", () => {
+      response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+      response.end("Not found");
+    })
+    .pipe(response);
 }).listen(port, () => {
   console.log(`Voice Calendar is running at http://localhost:${port}`);
 });
