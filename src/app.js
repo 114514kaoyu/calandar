@@ -332,17 +332,22 @@ function renderEvents() {
   }
 
   elements.eventList.innerHTML = events
-    .map(
-      (event) => `
+    .map((event) => {
+      const meta = buildEventMeta(event.startAt);
+      return `
         <article class="event-card card-enter">
-          <div>
+          <div class="event-main">
+            <div class="event-badges">
+              <span class="event-badge day-badge">${meta.dayLabel}</span>
+              ${event.reminded ? '<span class="event-badge status-badge reminded">已提醒</span>' : `<span class="event-badge status-badge">${meta.untilLabel}</span>`}
+            </div>
             <h3 class="event-title">${escapeHtml(event.title)}</h3>
-            <p class="event-time">${formatDateTime(event.startAt)}${event.reminded ? " · 已提醒" : ""}</p>
+            <p class="event-time">${formatDateTime(event.startAt)}</p>
           </div>
           <button class="delete-event" type="button" data-id="${event.id}">删除</button>
         </article>
-      `,
-    )
+      `;
+    })
     .join("");
 
   elements.eventList.querySelectorAll(".delete-event").forEach((button) => {
@@ -472,6 +477,36 @@ function formatDateTime(value) {
     hour: "2-digit",
     minute: "2-digit",
   }).format(new Date(value));
+}
+
+function buildEventMeta(startAt, now = new Date()) {
+  const date = new Date(startAt);
+  const dayStart = startOfDay(now);
+  const eventDay = startOfDay(date);
+  const diffDays = Math.round((eventDay - dayStart) / 86400000);
+
+  let dayLabel = "未来";
+  if (diffDays === 0) dayLabel = "今天";
+  if (diffDays === 1) dayLabel = "明天";
+  if (diffDays === 2) dayLabel = "后天";
+  if (diffDays > 2 && diffDays <= 7) {
+    dayLabel = new Intl.DateTimeFormat("zh-CN", { weekday: "short" }).format(date);
+  }
+
+  const diffMs = date - now;
+  let untilLabel = "稍后";
+  if (diffMs <= 0) untilLabel = "已到时间";
+  else if (diffMs < 3600000) untilLabel = `${Math.max(1, Math.ceil(diffMs / 60000))} 分钟后`;
+  else if (diffMs < 86400000) untilLabel = `${Math.ceil(diffMs / 3600000)} 小时后`;
+  else untilLabel = `${Math.ceil(diffMs / 86400000)} 天后`;
+
+  return { dayLabel, untilLabel };
+}
+
+function startOfDay(date) {
+  const result = new Date(date);
+  result.setHours(0, 0, 0, 0);
+  return result;
 }
 
 function intentLabel(type) {

@@ -495,6 +495,41 @@ select {
   background: rgba(255, 255, 255, 0.74);
 }
 
+.event-main {
+  min-width: 0;
+}
+
+.event-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.event-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.day-badge {
+  background: #ecefff;
+  color: var(--brand-dark);
+}
+
+.status-badge {
+  background: #edf7f0;
+  color: var(--success);
+}
+
+.status-badge.reminded {
+  background: #f3f3f3;
+  color: var(--muted);
+}
+
 .event-title {
   margin: 0 0 6px;
   font-size: 18px;
