@@ -201,6 +201,54 @@ button {
   line-height: 1.7;
 }
 
+.delete-confirm-panel {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 18px;
+  align-items: center;
+  border: 1px solid #ffd0ca;
+  border-radius: 22px;
+  padding: 18px;
+  background: #fff7f6;
+}
+
+.delete-confirm-panel.hidden {
+  display: none;
+}
+
+.delete-confirm-panel h2 {
+  margin: 4px 0 6px;
+  font-size: 20px;
+}
+
+.delete-confirm-panel ul {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0 0;
+  padding-left: 18px;
+}
+
+.delete-confirm-panel li span {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.confirm-actions {
+  display: grid;
+  gap: 10px;
+}
+
+.danger-button {
+  border: 0;
+  border-radius: 18px;
+  padding: 15px 18px;
+  background: var(--danger);
+  color: #fff;
+  font-weight: 800;
+}
+
 .quick-examples {
   display: flex;
   flex-wrap: wrap;
@@ -320,5 +368,9 @@ select {
 
   .primary-button {
     min-height: 82px;
+  }
+
+  .delete-confirm-panel {
+    grid-template-columns: 1fr;
   }
 }

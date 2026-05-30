@@ -19,6 +19,7 @@ const state = {
   log: [],
   recognition: null,
   isListening: false,
+  pendingDeletion: null,
 };
 
 const elements = {
@@ -29,6 +30,7 @@ const elements = {
   commandInput: document.querySelector("#commandInput"),
   runTextButton: document.querySelector("#runTextButton"),
   assistantReply: document.querySelector("#assistantReply"),
+  deleteConfirmPanel: document.querySelector("#deleteConfirmPanel"),
   eventList: document.querySelector("#eventList"),
   intentLog: document.querySelector("#intentLog"),
   rangeFilter: document.querySelector("#rangeFilter"),
@@ -120,6 +122,11 @@ function bindEvents() {
 }
 
 function runCommand(text) {
+  if (handlePendingDeletionCommand(text)) {
+    render();
+    return;
+  }
+
   const intent = parseCommand(text);
   addLog(intent);
 
@@ -155,16 +162,60 @@ function handleDelete(intent) {
   }
 
   const result = deleteMatchingEvents(state.events, intent);
-  state.events = result.kept;
-  persist();
 
   if (result.deleted.length === 0) {
+    state.pendingDeletion = null;
     setReply("没有找到匹配的日程。");
     return;
   }
 
-  const titles = result.deleted.map((event) => event.title).join("、");
-  setReply(`已删除 ${result.deleted.length} 个日程：${titles}。`);
+  requestDeleteConfirmation(result.deleted, "voice");
+}
+
+function handlePendingDeletionCommand(text) {
+  if (!state.pendingDeletion) return false;
+  const command = String(text || "").trim();
+
+  if (/^(确认|确定|是的|确认删除|执行删除|删吧)$/.test(command)) {
+    confirmPendingDeletion();
+    return true;
+  }
+
+  if (/^(取消|不要|先不|算了|取消删除)/.test(command)) {
+    cancelPendingDeletion();
+    return true;
+  }
+
+  return false;
+}
+
+function requestDeleteConfirmation(events, source) {
+  state.pendingDeletion = {
+    ids: events.map((event) => event.id),
+    events,
+    source,
+  };
+
+  const titles = events.map((event) => event.title).join("、");
+  setReply(`找到 ${events.length} 个匹配日程：${titles}。请确认删除，或说“取消删除”。`);
+}
+
+function confirmPendingDeletion() {
+  if (!state.pendingDeletion) return;
+
+  const ids = state.pendingDeletion.ids;
+  const deleted = state.events.filter((event) => ids.includes(event.id));
+  state.events = state.events.filter((event) => !ids.includes(event.id));
+  state.pendingDeletion = null;
+  persist();
+
+  const titles = deleted.map((event) => event.title).join("、");
+  setReply(`已删除 ${deleted.length} 个日程：${titles}。`);
+}
+
+function cancelPendingDeletion() {
+  state.pendingDeletion = null;
+  setReply("已取消删除，日程保持不变。");
 }
 
 function handleList(intent) {
@@ -228,6 +279,7 @@ function addLog(intent) {
 function render() {
   renderEvents();
   renderLog();
+  renderDeleteConfirmation();
 }
 
 function renderEvents() {
@@ -254,11 +306,52 @@ function renderEvents() {
   elements.eventList.querySelectorAll(".delete-event").forEach((button) => {
     button.addEventListener("click", () => {
       const event = state.events.find((item) => item.id === button.dataset.id);
-      state.events = state.events.filter((item) => item.id !== button.dataset.id);
-      persist();
+      if (event) requestDeleteConfirmation([event], "button");
       render();
-      if (event) setReply(`已删除：${event.title}。`);
     });
+  });
+}
+
+function renderDeleteConfirmation() {
+  if (!state.pendingDeletion) {
+    elements.deleteConfirmPanel.classList.add("hidden");
+    elements.deleteConfirmPanel.innerHTML = "";
+    return;
+  }
+
+  const items = state.pendingDeletion.events
+    .map(
+      (event) => `
+        <li>
+          <strong>${escapeHtml(event.title)}</strong>
+          <span>${formatDateTime(event.startAt)}</span>
+        </li>
+      `,
+    )
+    .join("");
+
+  elements.deleteConfirmPanel.classList.remove("hidden");
+  elements.deleteConfirmPanel.innerHTML = `
+    <div>
+      <p class="label">Delete Confirmation</p>
+      <h2>确认删除这些日程？</h2>
+      <p class="muted">你可以点击按钮，也可以说“确认删除”或“取消删除”。</p>
+      <ul>${items}</ul>
+    </div>
+    <div class="confirm-actions">
+      <button id="confirmDeleteButton" class="danger-button" type="button">确认删除</button>
+      <button id="cancelDeleteButton" class="secondary-button" type="button">取消</button>
+    </div>
+  `;
+
+  document.querySelector("#confirmDeleteButton").addEventListener("click", () => {
+    confirmPendingDeletion();
+    render();
+  });
+
+  document.querySelector("#cancelDeleteButton").addEventListener("click", () => {
+    cancelPendingDeletion();
+    render();
   });
 }
 
