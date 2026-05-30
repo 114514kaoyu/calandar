@@ -21,9 +21,15 @@
 
       <section class="panel voice-panel">
         <div class="voice-actions">
-          <button id="voiceButton" class="primary-button" type="button">
-            <span class="voice-button-label">开始说话</span>
-          </button>
+          <div class="voice-control">
+            <button id="voiceButton" class="primary-button" type="button">
+              <span class="voice-button-label">开始说话</span>
+            </button>
+            <div id="voiceWave" class="voice-wave" aria-hidden="true">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+            <p id="voiceStatus" class="voice-status">点击开始，用中文管理日程</p>
+          </div>
           <button id="stopVoiceButton" class="secondary-button" type="button">停止</button>
         </div>
         <div class="transcript-box">

@@ -20,6 +20,7 @@ const state = {
   recognition: null,
   isListening: false,
   pendingDeletion: null,
+  voiceStatus: "idle",
 };
 
 const elements = {
@@ -31,6 +32,8 @@ const elements = {
   runTextButton: document.querySelector("#runTextButton"),
   assistantReply: document.querySelector("#assistantReply"),
   deleteConfirmPanel: document.querySelector("#deleteConfirmPanel"),
+  voiceWave: document.querySelector("#voiceWave"),
+  voiceStatus: document.querySelector("#voiceStatus"),
   eventList: document.querySelector("#eventList"),
   intentLog: document.querySelector("#intentLog"),
   rangeFilter: document.querySelector("#rangeFilter"),
@@ -44,6 +47,7 @@ function init() {
   setInterval(updateClock, 1000);
   setupSpeechRecognition();
   bindEvents();
+  setVoiceStatus("idle");
   render();
   setInterval(checkReminders, 15000);
   checkReminders();
@@ -64,8 +68,9 @@ function setupSpeechRecognition() {
 
   recognition.onstart = () => {
     state.isListening = true;
+    setVoiceStatus("listening");
     elements.voiceButton.classList.add("listening");
-    elements.voiceButton.textContent = "正在聆听";
+    elements.voiceButton.querySelector(".voice-button-label").textContent = "正在聆听";
     setReply("请说出你的日程命令，例如：明天下午三点提醒我参加项目评审。", false);
   };
 
@@ -83,6 +88,7 @@ function setupSpeechRecognition() {
 
   recognition.onerror = (event) => {
     stopListeningUi();
+    setVoiceStatus("error");
     setReply(`语音识别遇到问题：${event.error}。你也可以直接输入文字命令。`);
   };
 
@@ -144,6 +150,7 @@ function runCommand(text) {
     return;
   }
 
+  setVoiceStatus("processing");
   const intent = parseCommand(text);
   addLog(intent);
 
@@ -154,7 +161,12 @@ function runCommand(text) {
   } else if (intent.type === "list") {
     handleList(intent);
   } else {
+    setVoiceStatus("error");
     setReply(intent.reason || "抱歉，我没有理解这条命令。请尝试说：明天下午三点提醒我开会。");
+  }
+
+  if (intent.type !== "unknown") {
+    setVoiceStatus("success");
   }
 
   render();
@@ -322,7 +334,7 @@ function renderEvents() {
   elements.eventList.innerHTML = events
     .map(
       (event) => `
-        <article class="event-card">
+        <article class="event-card card-enter">
           <div>
             <h3 class="event-title">${escapeHtml(event.title)}</h3>
             <p class="event-time">${formatDateTime(event.startAt)}${event.reminded ? " · 已提醒" : ""}</p>
@@ -409,6 +421,9 @@ function persist() {
 
 function setReply(message, speak = true) {
   elements.assistantReply.textContent = message;
+  elements.assistantReply.classList.remove("reply-enter");
+  void elements.assistantReply.offsetWidth;
+  elements.assistantReply.classList.add("reply-enter");
   if (speak && synth) {
     synth.cancel();
     const utterance = new SpeechSynthesisUtterance(message);
@@ -421,7 +436,25 @@ function setReply(message, speak = true) {
 function stopListeningUi() {
   state.isListening = false;
   elements.voiceButton.classList.remove("listening");
-  elements.voiceButton.textContent = "开始说话";
+  elements.voiceButton.querySelector(".voice-button-label").textContent = "开始说话";
+  if (state.voiceStatus === "listening") {
+    setVoiceStatus("idle");
+  }
+}
+
+function setVoiceStatus(status) {
+  state.voiceStatus = status;
+  elements.voiceWave.dataset.state = status;
+  elements.voiceStatus.dataset.state = status;
+
+  const labels = {
+    idle: "点击开始，用中文管理日程",
+    listening: "正在聆听，请直接说出命令",
+    processing: "正在理解你的语音命令",
+    success: "命令已执行，可以继续说话",
+    error: "这次没有听清，请再试一次",
+  };
+  elements.voiceStatus.textContent = labels[status] || labels.idle;
 }
 
 function updateClock() {
