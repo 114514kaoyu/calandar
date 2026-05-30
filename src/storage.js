@@ -30,6 +30,27 @@ export function addEvent(events, event) {
   return [...events, event].sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
 }
 
+export function updateMatchingEvents(events, { keyword, dateScope, startAt }) {
+  const updated = [];
+  const next = events
+    .map((event) => {
+      const matchesKeyword = keyword ? event.title.includes(keyword) : true;
+      const matchesDate = dateScope ? toDateKey(new Date(event.startAt)) === dateScope : true;
+      if (!matchesKeyword || !matchesDate) return event;
+
+      const patched = {
+        ...event,
+        startAt,
+        reminded: false,
+      };
+      updated.push(patched);
+      return patched;
+    })
+    .sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
+
+  return { events: next, updated };
+}
+
 export function deleteMatchingEvents(events, { keyword, dateScope }) {
   const deleted = [];
   const kept = events.filter((event) => {

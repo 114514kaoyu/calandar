@@ -1,6 +1,7 @@
 const ADD_WORDS = ["提醒", "添加", "新增", "安排", "创建", "记录"];
 const DELETE_WORDS = ["删除", "取消", "移除", "删掉"];
 const LIST_WORDS = ["查看", "查询", "看看", "读一下", "有什么", "日程", "安排"];
+const EDIT_MARKERS = ["改到", "改成", "改为"];
 
 const NUMBER_WORDS = {
   零: 0,
@@ -27,6 +28,10 @@ export function parseCommand(rawText, now = new Date()) {
     return parseDeleteCommand(text, now);
   }
 
+  if (looksLikeEditCommand(text)) {
+    return parseEditCommand(text, now);
+  }
+
   if (looksLikeListCommand(text)) {
     return parseListCommand(text, now);
   }
@@ -39,7 +44,7 @@ export function parseCommand(rawText, now = new Date()) {
     type: "unknown",
     confidence: 0.2,
     rawText,
-    reason: "暂时只支持添加、删除、查看日程和提醒",
+    reason: "暂时只支持添加、删除、修改、查看日程和提醒",
   };
 }
 
@@ -81,6 +86,98 @@ function parseAddCommand(text, now) {
     startAt: parsedTime.date.toISOString(),
     matchedTime: parsedTime.matchedText,
   };
+}
+
+function looksLikeEditCommand(text) {
+  if (hasAny(text, EDIT_MARKERS)) return true;
+  return /(?:修改|更改|调整).+(?:为|到|成)/.test(text);
+}
+
+function parseEditCommand(text, now) {
+  let sourceText = "";
+  let targetText = "";
+
+  const markerMatch = text.match(/(?:把)?(.+?)(改到|改成|改为)(.+)/);
+  if (markerMatch) {
+    sourceText = markerMatch[1].trim();
+    targetText = markerMatch[3].trim();
+  } else {
+    const modifyMatch = text.match(/(?:修改|更改|调整)(?:一下)?(.+?)(?:时间)?(?:为|到|成)(.+)/);
+    if (modifyMatch) {
+      sourceText = modifyMatch[1].trim();
+      targetText = modifyMatch[2].trim();
+    }
+  }
+
+  if (!sourceText || !targetText) {
+    return {
+      type: "edit",
+      confidence: 0.35,
+      rawText: text,
+      missing: "pattern",
+      reply: "我没有理解这条修改命令。可以说：把明天下午三点的项目评审改到四点。",
+    };
+  }
+
+  const sourceTime = parseDateTime(sourceText, now);
+  const targetTime = parseEditTargetTime(sourceText, targetText, now);
+  let keyword = stripTimeWords(sourceText, sourceTime.matchedText)
+    .trim()
+    .replace(/^的/, "")
+    .replace(/提醒|日程|安排|事件/g, " ")
+    .trim();
+
+  if (!keyword && !sourceTime.date) {
+    return {
+      type: "edit",
+      confidence: 0.45,
+      rawText: text,
+      missing: "source",
+      reply: "请告诉我要修改哪一条日程，例如：把明天下午三点的项目评审改到四点。",
+    };
+  }
+
+  if (!targetTime.date) {
+    return {
+      type: "edit",
+      confidence: 0.5,
+      rawText: text,
+      missing: "time",
+      reply: "我找到了要修改的日程，但还缺少新的时间。",
+    };
+  }
+
+  return {
+    type: "edit",
+    confidence: 0.84,
+    rawText: text,
+    keyword,
+    dateScope: sourceTime.date ? dateKey(sourceTime.date) : null,
+    startAt: targetTime.date.toISOString(),
+  };
+}
+
+function parseEditTargetTime(sourceText, targetText, now) {
+  const sourceParsed = parseDateTime(sourceText, now);
+  const clockOnly = parseClockTime(targetText);
+  const hasTargetDate = /今天|明天|后天|月|周|星期|\d{1,2}[号日]/.test(targetText);
+
+  if (clockOnly && sourceParsed.date && !hasTargetDate) {
+    const date = new Date(sourceParsed.date);
+    let hour = clockOnly.hour;
+    const minute = clockOnly.minute;
+
+    if (!/(上午|早上|中午|下午|晚上|今晚|凌晨)/.test(targetText) && /(下午|晚上|今晚)/.test(sourceText) && hour < 12) {
+      hour += 12;
+    }
+
+    date.setHours(hour, minute, 0, 0);
+    return { date, matchedText: targetText };
+  }
+
+  const targetParsed = parseDateTime(targetText, now);
+  if (targetParsed.date) return targetParsed;
+  return { date: null, matchedText: "" };
 }
 
 function parseDeleteCommand(text, now) {

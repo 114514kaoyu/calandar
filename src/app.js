@@ -3,6 +3,7 @@ import {
   addEvent,
   createEvent,
   deleteMatchingEvents,
+  updateMatchingEvents,
   dueEvents,
   filterEvents,
   loadEvents,
@@ -158,6 +159,8 @@ function runCommand(text) {
     handleAdd(intent);
   } else if (intent.type === "delete") {
     handleDelete(intent);
+  } else if (intent.type === "edit") {
+    handleEdit(intent);
   } else if (intent.type === "list") {
     handleList(intent);
   } else {
@@ -182,6 +185,25 @@ function handleAdd(intent) {
   state.events = addEvent(state.events, event);
   persist();
   setReply(`已添加：${event.title}，时间是 ${formatDateTime(event.startAt)}。`);
+}
+
+function handleEdit(intent) {
+  if (intent.missing) {
+    setReply(intent.reply || "这条修改命令还不完整。");
+    return;
+  }
+
+  const result = updateMatchingEvents(state.events, intent);
+  if (result.updated.length === 0) {
+    setReply("没有找到匹配的日程。");
+    return;
+  }
+
+  state.events = result.events;
+  persist();
+  const event = result.updated[0];
+  const suffix = result.updated.length > 1 ? `等 ${result.updated.length} 个日程` : "";
+  setReply(`已修改${suffix}：${event.title}，新时间是 ${formatDateTime(event.startAt)}。`);
 }
 
 function handleDelete(intent) {
@@ -513,6 +535,7 @@ function intentLabel(type) {
   return {
     add: "新增日程",
     delete: "删除日程",
+    edit: "修改日程",
     list: "查看日程",
     unknown: "未识别",
   }[type] || "未知";

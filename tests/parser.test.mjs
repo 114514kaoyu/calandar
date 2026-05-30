@@ -52,4 +52,16 @@ assert.equal(spokenMinute.title, "复盘");
 assert.equal(new Date(spokenMinute.startAt).getHours(), 15);
 assert.equal(new Date(spokenMinute.startAt).getMinutes(), 15);
 
+const editTime = parseCommand("把明天下午三点的项目评审改到四点", base);
+assert.equal(editTime.type, "edit");
+assert.equal(editTime.keyword, "项目评审");
+assert.equal(editTime.dateScope, "2026-05-30");
+assert.equal(new Date(editTime.startAt).getHours(), 16);
+assert.equal(new Date(editTime.startAt).getDate(), 30);
+
+const editPhrase = parseCommand("修改明天的项目评审为下午四点", base);
+assert.equal(editPhrase.type, "edit");
+assert.equal(editPhrase.keyword, "项目评审");
+assert.equal(new Date(editPhrase.startAt).getHours(), 16);
+
 console.log("Parser tests passed.");
