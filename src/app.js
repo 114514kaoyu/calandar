@@ -53,9 +53,15 @@ function init() {
   setupSpeechRecognition();
   bindEvents();
   setVoiceStatus("idle");
+  registerServiceWorker();
   render();
   setInterval(checkReminders, 15000);
   checkReminders();
+}
+
+function registerServiceWorker() {
+  if (!("serviceWorker" in navigator)) return;
+  navigator.serviceWorker.register("/service-worker.js").catch(() => {});
 }
 
 function setupSpeechRecognition() {
