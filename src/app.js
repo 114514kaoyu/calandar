@@ -1,4 +1,5 @@
 import { parseCommand } from "./parser.js";
+import { buildSampleEvents } from "./sampleData.js";
 import {
   addEvent,
   createEvent,
@@ -8,6 +9,7 @@ import {
   filterEvents,
   loadEvents,
   markReminded,
+  replaceEvents,
   saveEvents,
   toDateKey,
 } from "./storage.js";
@@ -39,6 +41,8 @@ const elements = {
   intentLog: document.querySelector("#intentLog"),
   rangeFilter: document.querySelector("#rangeFilter"),
   rangeSegments: document.querySelectorAll(".range-segment"),
+  loadSampleButton: document.querySelector("#loadSampleButton"),
+  clearEventsButton: document.querySelector("#clearEventsButton"),
 };
 
 init();
@@ -143,6 +147,9 @@ function bindEvents() {
       runCommand(chip.dataset.command);
     });
   });
+
+  elements.loadSampleButton.addEventListener("click", loadSampleEvents);
+  elements.clearEventsButton.addEventListener("click", clearAllEvents);
 }
 
 function runCommand(text) {
@@ -185,6 +192,23 @@ function handleAdd(intent) {
   state.events = addEvent(state.events, event);
   persist();
   setReply(`已添加：${event.title}，时间是 ${formatDateTime(event.startAt)}。`);
+}
+
+function loadSampleEvents() {
+  state.pendingDeletion = null;
+  state.events = replaceEvents(buildSampleEvents());
+  setRangeFilter("week");
+  setVoiceStatus("success");
+  setReply(`已加载 ${state.events.length} 条示例日程，适合直接录制 demo。`);
+  render();
+}
+
+function clearAllEvents() {
+  state.pendingDeletion = null;
+  state.events = replaceEvents([]);
+  setVoiceStatus("success");
+  setReply("已清空全部日程，可以重新开始演示。");
+  render();
 }
 
 function handleEdit(intent) {
