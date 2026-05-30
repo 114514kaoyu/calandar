@@ -8,24 +8,22 @@
   </head>
   <body>
     <main class="app-shell">
-      <section class="hero">
-        <div>
-          <p class="eyebrow">Voice-first Calendar Assistant</p>
+      <header class="mobile-header">
+        <div class="brand-block">
+          <p class="eyebrow">Voice Calendar</p>
           <h1>声历</h1>
-          <p class="subtitle">
-            用中文自然语音添加、删除、查看日程，并在浏览器内获得提醒。
-          </p>
         </div>
-        <div class="status-card">
+        <div class="header-meta">
           <span id="supportBadge" class="badge">检测语音能力中</span>
           <p id="clock" class="clock">--:--</p>
-          <p class="muted">本地存储，不上传日程内容</p>
         </div>
-      </section>
+      </header>
 
       <section class="panel voice-panel">
         <div class="voice-actions">
-          <button id="voiceButton" class="primary-button" type="button">开始说话</button>
+          <button id="voiceButton" class="primary-button" type="button">
+            <span class="voice-button-label">开始说话</span>
+          </button>
           <button id="stopVoiceButton" class="secondary-button" type="button">停止</button>
         </div>
         <div class="transcript-box">
@@ -41,45 +39,8 @@
         <div id="deleteConfirmPanel" class="delete-confirm-panel hidden" aria-live="polite"></div>
       </section>
 
-      <section class="quick-examples">
-        <button class="example-chip" data-command="明天下午三点提醒我参加项目评审">明天下午三点提醒我参加项目评审</button>
-        <button class="example-chip" data-command="半小时后提醒我喝水">半小时后提醒我喝水</button>
-        <button class="example-chip" data-command="查看今天日程">查看今天日程</button>
-        <button class="example-chip" data-command="删除明天的项目评审">删除明天的项目评审</button>
-      </section>
-
-      <section class="help-panel">
-        <div>
-          <p class="label">Command Guide</p>
-          <h2>可以这样对声历说</h2>
-          <p class="muted">支持自然中文，也可以把这些句子复制到输入框测试。</p>
-        </div>
-        <div class="help-grid">
-          <article class="help-card">
-            <h3>添加提醒</h3>
-            <p>“明天下午三点提醒我参加项目评审”</p>
-            <p>“半小时后提醒我喝水”</p>
-          </article>
-          <article class="help-card">
-            <h3>查看日程</h3>
-            <p>“查看今天日程”</p>
-            <p>“查询未来一周安排”</p>
-          </article>
-          <article class="help-card">
-            <h3>删除日程</h3>
-            <p>“删除明天的项目评审”</p>
-            <p>系统会先列出匹配结果，再等待确认。</p>
-          </article>
-          <article class="help-card">
-            <h3>确认操作</h3>
-            <p>“确认删除”</p>
-            <p>“取消删除”</p>
-          </article>
-        </div>
-      </section>
-
       <section class="dashboard">
-        <article class="panel">
+        <article class="panel events-panel">
           <div class="section-heading">
             <div>
               <p class="label">Upcoming</p>
@@ -106,15 +67,56 @@
           <div id="eventList" class="event-list"></div>
         </article>
 
-        <article class="panel">
-          <div class="section-heading">
-            <div>
-              <p class="label">Intent Log</p>
-              <h2>最近语音理解</h2>
+        <aside class="side-stack">
+          <section class="quick-examples">
+            <p class="label">Try These</p>
+            <div class="example-row">
+              <button class="example-chip" data-command="明天下午三点提醒我参加项目评审">明天下午三点提醒我参加项目评审</button>
+              <button class="example-chip" data-command="半小时后提醒我喝水">半小时后提醒我喝水</button>
+              <button class="example-chip" data-command="查看今天日程">查看今天日程</button>
+              <button class="example-chip" data-command="删除明天的项目评审">删除明天的项目评审</button>
             </div>
-          </div>
-          <ol id="intentLog" class="intent-log"></ol>
-        </article>
+          </section>
+
+          <details class="help-panel">
+            <summary>
+              <span class="label">Command Guide</span>
+              <strong>可以这样对声历说</strong>
+            </summary>
+            <div class="help-grid">
+              <article class="help-card">
+                <h3>添加提醒</h3>
+                <p>“明天下午三点提醒我参加项目评审”</p>
+                <p>“半小时后提醒我喝水”</p>
+              </article>
+              <article class="help-card">
+                <h3>查看日程</h3>
+                <p>“查看今天日程”</p>
+                <p>“查询未来一周安排”</p>
+              </article>
+              <article class="help-card">
+                <h3>删除日程</h3>
+                <p>“删除明天的项目评审”</p>
+                <p>系统会先列出匹配结果，再等待确认。</p>
+              </article>
+              <article class="help-card">
+                <h3>确认操作</h3>
+                <p>“确认删除”</p>
+                <p>“取消删除”</p>
+              </article>
+            </div>
+          </details>
+
+          <article class="panel log-panel">
+            <div class="section-heading">
+              <div>
+                <p class="label">Intent Log</p>
+                <h2>最近语音理解</h2>
+              </div>
+            </div>
+            <ol id="intentLog" class="intent-log"></ol>
+          </article>
+        </aside>
       </section>
     </main>
 
