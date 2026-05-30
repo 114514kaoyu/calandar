@@ -85,12 +85,23 @@
               <p class="label">Upcoming</p>
               <h2>接下来日程</h2>
             </div>
-            <select id="rangeFilter" aria-label="日程范围">
+            <select id="rangeFilter" class="range-select-desktop" aria-label="日程范围">
               <option value="today">今天</option>
               <option value="tomorrow">明天</option>
               <option value="week" selected>未来 7 天</option>
               <option value="all">全部</option>
             </select>
+          </div>
+          <div class="range-segments" role="tablist" aria-label="日程范围">
+            <button class="range-segment active" type="button" data-range="today">今天</button>
+            <button class="range-segment" type="button" data-range="tomorrow">明天</button>
+            <button class="range-segment" type="button" data-range="week">7 天</button>
+            <button class="range-segment" type="button" data-range="all">全部</button>
+          </div>
+          <div class="quick-actions">
+            <button class="quick-action" type="button" data-command="查看今天日程">查看今天</button>
+            <button class="quick-action" type="button" data-command="明天下午三点提醒我参加项目评审">快速添加</button>
+            <button class="quick-action" type="button" data-command="查询未来一周安排">查看 7 天</button>
           </div>
           <div id="eventList" class="event-list"></div>
         </article>

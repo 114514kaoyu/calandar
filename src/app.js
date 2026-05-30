@@ -34,6 +34,7 @@ const elements = {
   eventList: document.querySelector("#eventList"),
   intentLog: document.querySelector("#intentLog"),
   rangeFilter: document.querySelector("#rangeFilter"),
+  rangeSegments: document.querySelectorAll(".range-segment"),
 };
 
 init();
@@ -111,7 +112,23 @@ function bindEvents() {
     }
   });
 
-  elements.rangeFilter.addEventListener("change", renderEvents);
+  elements.rangeFilter.addEventListener("change", () => {
+    syncRangeSegments(elements.rangeFilter.value);
+    renderEvents();
+  });
+
+  elements.rangeSegments.forEach((button) => {
+    button.addEventListener("click", () => {
+      setRangeFilter(button.dataset.range);
+    });
+  });
+
+  document.querySelectorAll(".quick-action").forEach((button) => {
+    button.addEventListener("click", () => {
+      elements.commandInput.value = button.dataset.command;
+      runCommand(button.dataset.command);
+    });
+  });
 
   document.querySelectorAll(".example-chip").forEach((chip) => {
     chip.addEventListener("click", () => {
@@ -276,7 +293,20 @@ function addLog(intent) {
   ].slice(0, 6);
 }
 
+function setRangeFilter(range) {
+  elements.rangeFilter.value = range;
+  syncRangeSegments(range);
+  renderEvents();
+}
+
+function syncRangeSegments(range) {
+  elements.rangeSegments.forEach((button) => {
+    button.classList.toggle("active", button.dataset.range === range);
+  });
+}
+
 function render() {
+  syncRangeSegments(elements.rangeFilter.value);
   renderEvents();
   renderLog();
   renderDeleteConfirmation();

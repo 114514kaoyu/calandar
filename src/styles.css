@@ -331,6 +331,53 @@ select {
   background: #fff;
 }
 
+.range-segments {
+  display: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.range-segment {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 10px 8px;
+  background: rgba(255, 255, 255, 0.8);
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 160ms ease, color 160ms ease, transform 160ms ease;
+}
+
+.range-segment.active {
+  background: var(--brand);
+  border-color: var(--brand);
+  color: #fff;
+}
+
+.quick-actions {
+  display: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.quick-action {
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 12px 10px;
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  transition: transform 160ms ease, box-shadow 160ms ease;
+}
+
+.quick-action:active,
+.range-segment:active {
+  transform: scale(0.98);
+}
+
 .event-list {
   display: grid;
   gap: 12px;
@@ -401,6 +448,15 @@ select {
 }
 
 @media (max-width: 820px) {
+  .range-select-desktop {
+    display: none;
+  }
+
+  .range-segments,
+  .quick-actions {
+    display: grid;
+  }
+
   .hero,
   .voice-panel,
   .dashboard {
