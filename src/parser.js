@@ -200,12 +200,12 @@ function parseRelativeTime(text, now) {
 }
 
 function parseClockTime(text) {
-  const match = text.match(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))(?:点|:|：)(?:(\d{1,2})|([一二两三四五六七八九十半]{1,3}))?/);
+  const match = text.match(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))(?:点|:|：)(?:(半|一刻|三刻)|(?:(\d{1,2})|([一二两三四五六七八九十]{1,3}))(?:分|分钟)?)?/);
   if (!match) return null;
 
   const period = match[1] || "";
   let hour = numberFromMixed(match[2] || match[3]);
-  let minute = match[4] || match[5] ? numberFromMixed(match[4] || match[5]) : 0;
+  let minute = parseMinute(match[4] || match[5] || match[6]);
 
   if (period.includes("下午") || period.includes("晚上") || period.includes("今晚")) {
     if (hour < 12) hour += 12;
@@ -219,6 +219,14 @@ function parseClockTime(text) {
 
   if (hour > 23 || minute > 59) return null;
   return { hour, minute, matchedText: match[0] };
+}
+
+function parseMinute(value) {
+  if (!value) return 0;
+  if (value === "半") return 30;
+  if (value === "一刻") return 15;
+  if (value === "三刻") return 45;
+  return numberFromMixed(value);
 }
 
 function parseWeekday(text, now) {
@@ -256,7 +264,7 @@ function stripTimeWords(text, matchedTime = "") {
   return text
     .replace(matchedTime, " ")
     .replace(/今天|今日|明天|明日|后天/g, " ")
-    .replace(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*[一二两三四五六七八九十\d]{1,3}(点|:|：)[一二两三四五六七八九十半\d]{0,3}/g, " ")
+    .replace(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*[一二两三四五六七八九十\d]{1,3}(点|:|：)(半|一刻|三刻|[一二两三四五六七八九十\d]{0,3}(分|分钟)?)?/g, " ")
     .replace(/[一二两三四五六七八九十\d]+(分钟|小时|天|周)后/g, " ")
     .replace(/[一二两三四五六七八九十\d]{1,3}月[一二两三四五六七八九十\d]{1,3}[号日]?/g, " ")
     .replace(/(下周|这周|本周|周|星期)[一二三四五六日天]/g, " ")

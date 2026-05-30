@@ -28,4 +28,28 @@ assert.equal(new Date(dateTime.date).getMonth(), 5);
 assert.equal(new Date(dateTime.date).getDate(), 1);
 assert.equal(new Date(dateTime.date).getHours(), 9);
 
+const halfPast = parseCommand("今天晚上八点半提醒我看路演彩排", base);
+assert.equal(halfPast.type, "add");
+assert.equal(halfPast.title, "看路演彩排");
+assert.equal(new Date(halfPast.startAt).getHours(), 20);
+assert.equal(new Date(halfPast.startAt).getMinutes(), 30);
+
+const quarterPast = parseCommand("明天上午十点一刻提醒我同步进度", base);
+assert.equal(quarterPast.type, "add");
+assert.equal(quarterPast.title, "同步进度");
+assert.equal(new Date(quarterPast.startAt).getHours(), 10);
+assert.equal(new Date(quarterPast.startAt).getMinutes(), 15);
+
+const numericMinute = parseCommand("今天晚上8:45提醒我提交日报", base);
+assert.equal(numericMinute.type, "add");
+assert.equal(numericMinute.title, "提交日报");
+assert.equal(new Date(numericMinute.startAt).getHours(), 20);
+assert.equal(new Date(numericMinute.startAt).getMinutes(), 45);
+
+const spokenMinute = parseCommand("后天下午三点十五分提醒我复盘", base);
+assert.equal(spokenMinute.type, "add");
+assert.equal(spokenMinute.title, "复盘");
+assert.equal(new Date(spokenMinute.startAt).getHours(), 15);
+assert.equal(new Date(spokenMinute.startAt).getMinutes(), 15);
+
 console.log("Parser tests passed.");
