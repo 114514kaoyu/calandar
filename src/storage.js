@@ -16,6 +16,12 @@ export function saveEvents(events) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(events));
 }
 
+export function replaceEvents(events) {
+  const next = [...events].sort((a, b) => new Date(a.startAt) - new Date(b.startAt));
+  saveEvents(next);
+  return next;
+}
+
 export function createEvent(title, startAt) {
   return {
     id: crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`,
