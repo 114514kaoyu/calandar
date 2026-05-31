@@ -13,10 +13,11 @@ import {
   saveEvents,
   toDateKey,
 } from "./storage.js";
-import { loadWeatherModule } from "./weather.js";
+import { isRainyWeather, loadWeatherModule } from "./weather.js";
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
+const WEATHER_REFRESH_MS = 30 * 60 * 1000;
 
 const state = {
   events: loadEvents(),
@@ -26,6 +27,7 @@ const state = {
   pendingDeletion: null,
   voiceStatus: "idle",
   processVoiceOnEnd: false,
+  weather: null,
 };
 
 const elements = {
@@ -54,6 +56,15 @@ const elements = {
   weatherAfternoon: document.querySelector("#weatherAfternoon"),
   weatherEvening: document.querySelector("#weatherEvening"),
   weatherTomorrow: document.querySelector("#weatherTomorrow"),
+  weatherFootnote: document.querySelector("#weatherFootnote"),
+  weatherRetryButton: document.querySelector("#weatherRetryButton"),
+  weatherRefreshButton: document.querySelector("#weatherRefreshButton"),
+  offlineBanner: document.querySelector("#offlineBanner"),
+  notificationBanner: document.querySelector("#notificationBanner"),
+  notificationBannerText: document.querySelector("#notificationBannerText"),
+  enableNotificationButton: document.querySelector("#enableNotificationButton"),
+  dismissNotificationBanner: document.querySelector("#dismissNotificationBanner"),
+  eventsPanel: document.querySelector(".events-panel"),
 };
 
 init();
@@ -66,7 +77,10 @@ function init() {
   setListeningUi(false);
   setVoiceStatus("idle");
   registerServiceWorker();
+  setupOfflineBanner();
   initWeather();
+  setInterval(initWeather, WEATHER_REFRESH_MS);
+  updateNotificationBanner();
   render();
   setInterval(checkReminders, 15000);
   checkReminders();
@@ -78,23 +92,41 @@ function registerServiceWorker() {
 }
 
 async function initWeather() {
+  if (!state.weather) {
+    elements.weatherLocation.textContent = "正在获取天气";
+    elements.weatherCurrentDesc.textContent = "请稍候…";
+  }
+
+  elements.weatherRetryButton.classList.add("hidden");
+  elements.weatherRefreshButton.disabled = true;
+
   try {
     const weather = await loadWeatherModule();
     renderWeather(weather);
   } catch {
-    elements.weatherLocation.textContent = "天气获取失败";
-    elements.weatherCurrentDesc.textContent = "请检查网络连接后刷新页面";
-    elements.weatherTemp.textContent = "--°";
-    elements.weatherHumidity.textContent = "湿度 --%";
-    elements.weatherMorning.textContent = "--";
-    elements.weatherAfternoon.textContent = "--";
-    elements.weatherEvening.textContent = "--";
-    elements.weatherTomorrow.textContent = "明天天气暂不可用";
-    elements.weatherPanel.classList.add("weather-error");
+    renderWeatherError("请检查网络连接后重试");
+  } finally {
+    elements.weatherRefreshButton.disabled = false;
   }
 }
 
+function renderWeatherError(message) {
+  elements.weatherPanel.classList.add("weather-error");
+  elements.weatherLocation.textContent = "天气获取失败";
+  elements.weatherCurrentDesc.textContent = message;
+  elements.weatherTemp.textContent = "--°";
+  elements.weatherHumidity.textContent = "湿度 --%";
+  elements.weatherMorning.textContent = "--";
+  elements.weatherAfternoon.textContent = "--";
+  elements.weatherEvening.textContent = "--";
+  elements.weatherTomorrow.textContent = "明天天气暂不可用";
+  elements.weatherFootnote.classList.add("hidden");
+  elements.weatherRetryButton.classList.remove("hidden");
+  elements.weatherRefreshButton.classList.add("hidden");
+}
+
 function renderWeather(weather) {
+  state.weather = weather;
   elements.weatherPanel.classList.remove("weather-error");
   elements.weatherLocation.textContent = weather.locationName;
   elements.weatherCurrentDesc.textContent = `现在 ${weather.current.label}`;
@@ -104,6 +136,25 @@ function renderWeather(weather) {
   elements.weatherAfternoon.textContent = formatPeriodLine(weather.periods.afternoon);
   elements.weatherEvening.textContent = formatPeriodLine(weather.periods.evening);
   elements.weatherTomorrow.textContent = `明天 ${weather.tomorrow.label} · ${weather.tomorrow.low}° / ${weather.tomorrow.high}°`;
+  elements.weatherRetryButton.classList.add("hidden");
+  elements.weatherRefreshButton.classList.remove("hidden");
+
+  if (weather.locationSource === "fallback") {
+    elements.weatherFootnote.textContent = "未获取定位，当前显示北京市天气";
+    elements.weatherFootnote.classList.remove("hidden");
+  } else {
+    elements.weatherFootnote.classList.add("hidden");
+  }
+}
+
+function setupOfflineBanner() {
+  window.addEventListener("online", updateOfflineBanner);
+  window.addEventListener("offline", updateOfflineBanner);
+  updateOfflineBanner();
+}
+
+function updateOfflineBanner() {
+  elements.offlineBanner.classList.toggle("hidden", navigator.onLine !== false);
 }
 
 function formatPeriodLine(period) {
@@ -212,6 +263,10 @@ function bindEvents() {
 
   elements.loadSampleButton.addEventListener("click", loadSampleEvents);
   elements.clearEventsButton.addEventListener("click", clearAllEvents);
+  elements.weatherRetryButton.addEventListener("click", initWeather);
+  elements.weatherRefreshButton.addEventListener("click", initWeather);
+  elements.enableNotificationButton.addEventListener("click", enableNotifications);
+  elements.dismissNotificationBanner.addEventListener("click", dismissNotificationBanner);
 }
 
 function runCommand(text) {
@@ -253,7 +308,9 @@ function handleAdd(intent) {
   const event = createEvent(intent.title, intent.startAt);
   state.events = addEvent(state.events, event);
   persist();
-  setReply(`已添加：${event.title}，时间是 ${formatDateTime(event.startAt)}。`);
+  promptNotificationPermission();
+  const tip = getUmbrellaTip(event.startAt);
+  setReply(`已添加：${event.title}，时间是 ${formatDateTime(event.startAt)}。${tip}`);
 }
 
 function loadSampleEvents() {
@@ -356,9 +413,11 @@ function cancelPendingDeletion() {
 }
 
 function handleList(intent) {
+  syncListRange(intent);
   const events = eventsForIntent(intent);
   if (events.length === 0) {
     setReply("这个范围内暂无日程。");
+    scrollToEventsPanel();
     return;
   }
 
@@ -366,7 +425,65 @@ function handleList(intent) {
     .slice(0, 4)
     .map((event) => `${formatDateTime(event.startAt)}，${event.title}`)
     .join("；");
-  setReply(`找到 ${events.length} 个日程：${summary}${events.length > 4 ? "。" : ""}`);
+  const tip = getUmbrellaTipForEvents(events);
+  setReply(`找到 ${events.length} 个日程：${summary}${events.length > 4 ? "。" : ""}${tip}`);
+  scrollToEventsPanel();
+}
+
+function syncListRange(intent) {
+  if (intent.dateScope) {
+    const todayKey = toDateKey(new Date());
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    const tomorrowKey = toDateKey(tomorrow);
+
+    if (intent.dateScope === todayKey) {
+      setRangeFilter("today");
+      return;
+    }
+    if (intent.dateScope === tomorrowKey) {
+      setRangeFilter("tomorrow");
+      return;
+    }
+
+    setRangeFilter("all");
+    return;
+  }
+
+  const scopeMap = {
+    today: "today",
+    tomorrow: "tomorrow",
+    week: "week",
+    all: "all",
+    dayAfterTomorrow: "week",
+  };
+
+  if (scopeMap[intent.scope]) {
+    setRangeFilter(scopeMap[intent.scope]);
+  }
+}
+
+function scrollToEventsPanel() {
+  elements.eventsPanel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function tomorrowDateKey(now = new Date()) {
+  const tomorrow = new Date(now);
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  return toDateKey(tomorrow);
+}
+
+function getUmbrellaTip(startAt) {
+  if (!state.weather?.tomorrow || !isRainyWeather(state.weather.tomorrow.code)) return "";
+  if (toDateKey(new Date(startAt)) !== tomorrowDateKey()) return "";
+  return " 明天有雨，记得带伞。";
+}
+
+function getUmbrellaTipForEvents(events) {
+  if (!state.weather?.tomorrow || !isRainyWeather(state.weather.tomorrow.code)) return "";
+  const tomorrowKey = tomorrowDateKey();
+  const hasTomorrowEvent = events.some((event) => toDateKey(new Date(event.startAt)) === tomorrowKey);
+  return hasTomorrowEvent ? " 明天有雨，外出记得带伞。" : "";
 }
 
 function eventsForIntent(intent) {
@@ -463,6 +580,61 @@ function setListeningUi(listening) {
 async function requestNotificationPermission() {
   if (!("Notification" in window) || Notification.permission !== "default") return;
   await Notification.requestPermission();
+  updateNotificationBanner();
+}
+
+async function promptNotificationPermission() {
+  if (!("Notification" in window)) return;
+  if (Notification.permission !== "default") {
+    updateNotificationBanner();
+    return;
+  }
+  await Notification.requestPermission();
+  updateNotificationBanner();
+}
+
+async function enableNotifications() {
+  if (!("Notification" in window)) return;
+  const permission = await Notification.requestPermission();
+  updateNotificationBanner();
+  if (permission === "granted") {
+    setReply("通知已开启，到点会推送浏览器提醒。");
+  }
+}
+
+function dismissNotificationBanner() {
+  localStorage.setItem("notification-banner-dismissed", "1");
+  updateNotificationBanner();
+}
+
+function updateNotificationBanner() {
+  if (!("Notification" in window)) {
+    elements.notificationBanner.classList.add("hidden");
+    return;
+  }
+
+  if (Notification.permission === "granted") {
+    elements.notificationBanner.classList.add("hidden");
+    return;
+  }
+
+  if (Notification.permission === "denied") {
+    elements.notificationBannerText.textContent =
+      "通知权限已被关闭，到点提醒仅在本页播报。可在浏览器地址栏的站点设置中重新开启。";
+    elements.enableNotificationButton.classList.add("hidden");
+    elements.notificationBanner.classList.remove("hidden");
+    return;
+  }
+
+  if (localStorage.getItem("notification-banner-dismissed") === "1") {
+    elements.notificationBanner.classList.add("hidden");
+    return;
+  }
+
+  elements.notificationBannerText.textContent =
+    "开启通知后，即使切换标签页也能收到到点提醒。";
+  elements.enableNotificationButton.classList.remove("hidden");
+  elements.notificationBanner.classList.remove("hidden");
 }
 
 function checkReminders() {
@@ -471,12 +643,14 @@ function checkReminders() {
 
   requestNotificationPermission();
 
-  for (const event of due) {
-    const message = `提醒：${event.title}，时间到了。`;
-    setReply(message);
-    if ("Notification" in window && Notification.permission === "granted") {
-      new Notification("声历提醒", { body: message });
-    }
+  const message =
+    due.length === 1
+      ? `提醒：${due[0].title}，时间到了。`
+      : `提醒：你有 ${due.length} 个日程到点，分别是 ${due.map((event) => event.title).join("、")}。`;
+
+  setReply(message);
+  if ("Notification" in window && Notification.permission === "granted") {
+    new Notification("声历提醒", { body: message });
   }
 
   state.events = markReminded(
@@ -572,10 +746,12 @@ function renderDeleteConfirmation() {
     .join("");
 
   elements.deleteConfirmPanel.classList.remove("hidden");
+  elements.deleteConfirmPanel.setAttribute("role", "alertdialog");
+  elements.deleteConfirmPanel.setAttribute("aria-modal", "true");
   elements.deleteConfirmPanel.innerHTML = `
     <div>
       <p class="label">Delete Confirmation</p>
-      <h2>确认删除这些日程？</h2>
+      <h2 id="deleteConfirmTitle">确认删除这些日程？</h2>
       <p class="muted">你可以点击按钮，也可以说“确认删除”或“取消删除”。</p>
       <ul>${items}</ul>
     </div>
@@ -584,8 +760,10 @@ function renderDeleteConfirmation() {
       <button id="cancelDeleteButton" class="secondary-button" type="button">取消</button>
     </div>
   `;
+  elements.deleteConfirmPanel.setAttribute("aria-labelledby", "deleteConfirmTitle");
 
-  document.querySelector("#confirmDeleteButton").addEventListener("click", () => {
+  const confirmButton = document.querySelector("#confirmDeleteButton");
+  confirmButton.addEventListener("click", () => {
     confirmPendingDeletion();
     render();
   });
@@ -594,6 +772,8 @@ function renderDeleteConfirmation() {
     cancelPendingDeletion();
     render();
   });
+
+  confirmButton.focus();
 }
 
 function renderLog() {

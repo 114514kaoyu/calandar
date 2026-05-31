@@ -1,4 +1,4 @@
-const CACHE_NAME = "voice-calendar-v2";
+const CACHE_NAME = "voice-calendar-v4";
 const ASSETS = [
   "/",
   "/index.html",
