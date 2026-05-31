@@ -1,4 +1,102 @@
-const DEFAULT_LOCATION = { latitude: 39.9042, longitude: 116.4074, name: "北京" };
+const DEFAULT_LOCATION = { latitude: 39.9042, longitude: 116.4074, name: "北京市" };
+
+const TRADITIONAL_TO_SIMPLIFIED = {
+  區: "区",
+  縣: "县",
+  東: "东",
+  黃: "黄",
+  雲: "云",
+  廣: "广",
+  萬: "万",
+  臺: "台",
+  灣: "湾",
+  島: "岛",
+  陽: "阳",
+  陰: "阴",
+  長: "长",
+  門: "门",
+  馬: "马",
+  龍: "龙",
+  無: "无",
+  興: "兴",
+  順: "顺",
+  寧: "宁",
+  遠: "远",
+  連: "连",
+  遼: "辽",
+  陝: "陕",
+  蘭: "兰",
+  貴: "贵",
+  陳: "陈",
+  華: "华",
+  國: "国",
+  鄉: "乡",
+  鎮: "镇",
+  裡: "里",
+  後: "后",
+  濱: "滨",
+  潤: "润",
+  灘: "滩",
+  樓: "楼",
+  壩: "坝",
+  溝: "沟",
+  滙: "汇",
+  經: "经",
+  開: "开",
+  關: "关",
+  頭: "头",
+  風: "风",
+  飛: "飞",
+  鳥: "鸟",
+  齊: "齐",
+  點: "点",
+  廠: "厂",
+  廈: "厦",
+  樹: "树",
+  橋: "桥",
+  聖: "圣",
+  舊: "旧",
+  葉: "叶",
+  號: "号",
+  術: "术",
+  衛: "卫",
+  見: "见",
+  觀: "观",
+  說: "说",
+  調: "调",
+  豐: "丰",
+  貝: "贝",
+  賀: "贺",
+  趙: "赵",
+  車: "车",
+  軍: "军",
+  輝: "辉",
+  遊: "游",
+  邊: "边",
+  鄭: "郑",
+  醫: "医",
+  銀: "银",
+  錢: "钱",
+  鐵: "铁",
+  閩: "闽",
+  陸: "陆",
+  隴: "陇",
+  雙: "双",
+  雞: "鸡",
+  離: "离",
+  電: "电",
+  靈: "灵",
+  韓: "韩",
+  須: "须",
+  顏: "颜",
+  飯: "饭",
+  餘: "余",
+  魚: "鱼",
+  鳳: "凤",
+  鶴: "鹤",
+  麗: "丽",
+  龜: "龟",
+};
 
 const WEATHER_LABELS = {
   0: "晴",
@@ -37,11 +135,51 @@ export function weatherLabel(code) {
 
 export async function loadWeatherModule() {
   const location = await resolveLocation();
-  const response = await fetch(buildWeatherUrl(location));
-  if (!response.ok) throw new Error("weather request failed");
+  const [payload, placeName] = await Promise.all([
+    fetch(buildWeatherUrl(location)).then(async (response) => {
+      if (!response.ok) throw new Error("weather request failed");
+      return response.json();
+    }),
+    resolvePlaceName(location.latitude, location.longitude).catch(() => location.name),
+  ]);
 
-  const payload = await response.json();
-  return buildWeatherView(payload, location.name);
+  return buildWeatherView(payload, placeName);
+}
+
+export async function resolvePlaceName(latitude, longitude) {
+  const params = new URLSearchParams({
+    latitude: String(latitude),
+    longitude: String(longitude),
+    localityLanguage: "zh",
+  });
+  const response = await fetch(
+    `https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`,
+  );
+  if (!response.ok) throw new Error("reverse geocode failed");
+
+  return formatCityDistrict(await response.json());
+}
+
+export function formatCityDistrict(payload) {
+  const city = toSimplifiedChinese(payload.city || payload.principalSubdivision || "");
+  const district = toSimplifiedChinese(extractDistrictName(payload));
+
+  if (city && district && district !== city) {
+    return `${city} ${district}`;
+  }
+
+  return city || district || "当前位置";
+}
+
+export function toSimplifiedChinese(text) {
+  return [...text].map((char) => TRADITIONAL_TO_SIMPLIFIED[char] ?? char).join("");
+}
+
+function extractDistrictName(payload) {
+  const admin = payload.localityInfo?.administrative ?? [];
+  const district = admin.find((item) => item.adminLevel === 6 && item.chinaAdminCode);
+  if (district?.name) return district.name;
+  return payload.locality || "";
 }
 
 export async function resolveLocation() {
@@ -53,7 +191,7 @@ export async function resolveLocation() {
         resolve({
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
-          name: "当前位置",
+          name: DEFAULT_LOCATION.name,
         }),
       () => resolve(DEFAULT_LOCATION),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },

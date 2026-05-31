@@ -1,8 +1,36 @@
 import assert from "node:assert/strict";
-import { buildWeatherView, weatherLabel } from "../src/weather.js";
+import {
+  buildWeatherView,
+  formatCityDistrict,
+  toSimplifiedChinese,
+  weatherLabel,
+} from "../src/weather.js";
 
 assert.equal(weatherLabel(0), "晴");
 assert.equal(weatherLabel(61), "小雨");
+assert.equal(toSimplifiedChinese("東城區"), "东城区");
+assert.equal(
+  formatCityDistrict({
+    city: "北京市",
+    principalSubdivision: "北京市",
+    locality: "東城區",
+    localityInfo: {
+      administrative: [{ name: "東城區", adminLevel: 6, chinaAdminCode: "11 01 01" }],
+    },
+  }),
+  "北京市 东城区",
+);
+assert.equal(
+  formatCityDistrict({
+    city: "广州市",
+    principalSubdivision: "广东省",
+    locality: "越秀區",
+    localityInfo: {
+      administrative: [{ name: "越秀區", adminLevel: 6, chinaAdminCode: "44 01 04" }],
+    },
+  }),
+  "广州市 越秀区",
+);
 
 const payload = {
   current: {
