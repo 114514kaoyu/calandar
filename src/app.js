@@ -24,6 +24,7 @@ const state = {
   isListening: false,
   pendingDeletion: null,
   voiceStatus: "idle",
+  processVoiceOnEnd: false,
 };
 
 const elements = {
@@ -52,6 +53,7 @@ function init() {
   setInterval(updateClock, 1000);
   setupSpeechRecognition();
   bindEvents();
+  setListeningUi(false);
   setVoiceStatus("idle");
   registerServiceWorker();
   render();
@@ -75,14 +77,11 @@ function setupSpeechRecognition() {
   const recognition = new SpeechRecognition();
   recognition.lang = "zh-CN";
   recognition.interimResults = true;
-  recognition.continuous = false;
+  recognition.continuous = true;
 
   recognition.onstart = () => {
-    state.isListening = true;
-    setVoiceStatus("listening");
-    elements.voiceButton.classList.add("listening");
-    elements.voiceButton.querySelector(".voice-button-label").textContent = "正在聆听";
-    setReply("请说出你的日程命令，例如：明天下午三点提醒我参加项目评审。", false);
+    setListeningUi(true);
+    setReply("麦克风已开启，请直接说出你的日程命令。", false);
   };
 
   recognition.onresult = (event) => {
@@ -90,34 +89,46 @@ function setupSpeechRecognition() {
       .map((result) => result[0].transcript)
       .join("");
     elements.commandInput.value = transcript;
-
-    const lastResult = event.results[event.results.length - 1];
-    if (lastResult.isFinal) {
-      runCommand(transcript);
-    }
   };
 
   recognition.onerror = (event) => {
-    stopListeningUi();
+    if (event.error === "aborted") return;
+    setListeningUi(false);
+    state.processVoiceOnEnd = false;
     setVoiceStatus("error");
-    setReply(`语音识别遇到问题：${event.error}。你也可以直接输入文字命令。`);
+    setReply(describeRecognitionError(event.error));
   };
 
-  recognition.onend = stopListeningUi;
+  recognition.onend = () => {
+    const text = elements.commandInput.value.trim();
+    const shouldRun = state.processVoiceOnEnd;
+    state.processVoiceOnEnd = false;
+    setListeningUi(false);
+
+    if (shouldRun && text) {
+      runCommand(text);
+      return;
+    }
+
+    if (shouldRun && !text) {
+      setVoiceStatus("error");
+      setReply("没有听到有效语音，请靠近麦克风后再试一次。");
+    }
+  };
   state.recognition = recognition;
   elements.supportBadge.textContent = "支持语音识别与播报";
 }
 
 function bindEvents() {
-  elements.voiceButton.addEventListener("click", async () => {
-    await requestNotificationPermission();
-    if (!state.recognition) return;
-    state.recognition.start();
+  elements.voiceButton.addEventListener("click", () => {
+    if (state.isListening) {
+      stopListening();
+      return;
+    }
+    startListening();
   });
 
-  elements.stopVoiceButton.addEventListener("click", () => {
-    if (state.recognition && state.isListening) state.recognition.stop();
-  });
+  elements.stopVoiceButton.addEventListener("click", stopListening);
 
   elements.runTextButton.addEventListener("click", () => {
     runCommand(elements.commandInput.value);
@@ -320,6 +331,90 @@ function eventsForIntent(intent) {
   return filterEvents(state.events, intent.scope === "all" ? "all" : intent.scope);
 }
 
+async function startListening() {
+  if (!state.recognition || state.isListening) return;
+
+  try {
+    await ensureMicrophoneAccess();
+    elements.commandInput.value = "";
+    state.processVoiceOnEnd = true;
+    safeRecognitionStart();
+  } catch (error) {
+    state.processVoiceOnEnd = false;
+    setVoiceStatus("error");
+    setReply(describeMicrophoneError(error));
+  }
+}
+
+function stopListening() {
+  if (!state.recognition || !state.isListening) return;
+  state.recognition.stop();
+}
+
+async function ensureMicrophoneAccess() {
+  if (!navigator.mediaDevices?.getUserMedia) return;
+  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  stream.getTracks().forEach((track) => track.stop());
+}
+
+function safeRecognitionStart() {
+  try {
+    state.recognition.start();
+  } catch (error) {
+    if (error.name === "InvalidStateError") {
+      state.recognition.abort();
+      window.setTimeout(() => {
+        try {
+          state.recognition.start();
+        } catch {
+          setVoiceStatus("error");
+          setReply("无法启动语音识别，请刷新页面后重试。");
+        }
+      }, 200);
+      return;
+    }
+    throw error;
+  }
+}
+
+function describeMicrophoneError(error) {
+  if (error?.name === "NotAllowedError" || error?.name === "PermissionDeniedError") {
+    return "浏览器未允许麦克风权限。请在地址栏左侧打开站点权限，允许麦克风后重试。";
+  }
+  if (error?.name === "NotFoundError") {
+    return "没有检测到可用麦克风，请检查设备连接。";
+  }
+  return "无法访问麦克风，你也可以直接输入文字命令。";
+}
+
+function describeRecognitionError(code) {
+  return (
+    {
+      "not-allowed": "浏览器拒绝了麦克风权限，请在站点设置中允许麦克风。",
+      "service-not-allowed": "当前页面无法使用语音识别，请通过 localhost 或 HTTPS 访问。",
+      "no-speech": "没有听到声音，请再试一次。",
+      network: "语音识别需要网络连接，请检查网络后重试。",
+      "audio-capture": "麦克风被其他程序占用，请关闭后重试。",
+    }[code] || `语音识别遇到问题：${code}。你也可以直接输入文字命令。`
+  );
+}
+
+function setListeningUi(listening) {
+  state.isListening = listening;
+  elements.voiceButton.classList.toggle("listening", listening);
+  elements.voiceButton.classList.toggle("idle", !listening);
+  elements.voiceButton.setAttribute("aria-pressed", listening ? "true" : "false");
+  elements.voiceButton.querySelector(".voice-button-label").textContent = listening ? "正在录音" : "开始说话";
+  elements.stopVoiceButton.disabled = !listening;
+  elements.stopVoiceButton.classList.toggle("active", listening);
+
+  if (listening) {
+    setVoiceStatus("listening");
+  } else if (state.voiceStatus === "listening") {
+    setVoiceStatus("idle");
+  }
+}
+
 async function requestNotificationPermission() {
   if (!("Notification" in window) || Notification.permission !== "default") return;
   await Notification.requestPermission();
@@ -328,6 +423,8 @@ async function requestNotificationPermission() {
 function checkReminders() {
   const due = dueEvents(state.events);
   if (!due.length) return;
+
+  requestNotificationPermission();
 
   for (const event of due) {
     const message = `提醒：${event.title}，时间到了。`;
@@ -490,23 +587,14 @@ function setReply(message, speak = true) {
   }
 }
 
-function stopListeningUi() {
-  state.isListening = false;
-  elements.voiceButton.classList.remove("listening");
-  elements.voiceButton.querySelector(".voice-button-label").textContent = "开始说话";
-  if (state.voiceStatus === "listening") {
-    setVoiceStatus("idle");
-  }
-}
-
 function setVoiceStatus(status) {
   state.voiceStatus = status;
   elements.voiceWave.dataset.state = status;
   elements.voiceStatus.dataset.state = status;
 
   const labels = {
-    idle: "点击开始，用中文管理日程",
-    listening: "正在聆听，请直接说出命令",
+    idle: "蓝色按钮开始录音，红色表示正在录入",
+    listening: "正在录音，请直接说出命令，说完点停止录音",
     processing: "正在理解你的语音命令",
     success: "命令已执行，可以继续说话",
     error: "这次没有听清，请再试一次",

@@ -28,7 +28,7 @@
       <section class="panel voice-panel">
         <div class="voice-actions">
           <div class="voice-control">
-            <button id="voiceButton" class="primary-button" type="button">
+            <button id="voiceButton" class="primary-button idle" type="button" aria-pressed="false">
               <span class="voice-button-label">开始说话</span>
             </button>
             <div id="voiceWave" class="voice-wave" aria-hidden="true">
@@ -36,7 +36,7 @@
             </div>
             <p id="voiceStatus" class="voice-status">点击开始，用中文管理日程</p>
           </div>
-          <button id="stopVoiceButton" class="secondary-button" type="button">停止</button>
+          <button id="stopVoiceButton" class="secondary-button stop-voice-button" type="button" disabled>停止录音</button>
         </div>
         <div class="transcript-box">
           <p class="label">识别 / 输入内容</p>
@@ -105,6 +105,7 @@
                 <h3>添加提醒</h3>
                 <p>“明天下午三点提醒我参加项目评审”</p>
                 <p>“半小时后提醒我喝水”</p>
+                <p>“半个小时后提醒我喝水”</p>
               </article>
               <article class="help-card">
                 <h3>查看日程</h3>

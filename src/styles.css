@@ -228,20 +228,36 @@ button {
 
 .primary-button {
   min-height: 116px;
-  background: var(--brand);
-  color: #fff;
-  box-shadow: 0 16px 36px rgba(55, 88, 249, 0.28);
   font-size: 22px;
+  color: #fff;
+}
+
+.primary-button.idle {
+  background: var(--brand);
+  box-shadow: 0 16px 36px rgba(55, 88, 249, 0.28);
 }
 
 .primary-button.listening {
   background: var(--danger);
-  animation: pulse 1.4s ease-in-out infinite;
+  box-shadow: 0 16px 36px rgba(217, 45, 32, 0.32);
+  animation: recordingPulse 1.2s ease-in-out infinite;
 }
 
 .secondary-button {
   background: #ebe4d9;
   color: var(--text);
+}
+
+.stop-voice-button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stop-voice-button.active {
+  background: #ffe8e6;
+  color: var(--danger);
+  border: 1px solid #ffc8c2;
+  box-shadow: 0 8px 20px rgba(217, 45, 32, 0.12);
 }
 
 .primary-button:hover,
@@ -598,6 +614,19 @@ select {
 .intent-log strong {
   display: block;
   color: var(--text);
+}
+
+@keyframes recordingPulse {
+  0%,
+  100% {
+    box-shadow: 0 16px 36px rgba(217, 45, 32, 0.24);
+    transform: scale(1);
+  }
+
+  50% {
+    box-shadow: 0 18px 44px rgba(217, 45, 32, 0.42);
+    transform: scale(1.01);
+  }
 }
 
 @keyframes pulse {
