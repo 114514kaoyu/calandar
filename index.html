@@ -25,6 +25,38 @@
         </div>
       </header>
 
+      <section id="weatherPanel" class="weather-panel panel" aria-live="polite">
+        <div class="weather-header">
+          <div>
+            <p class="label">Live Weather</p>
+            <h2 id="weatherLocation">正在获取天气</h2>
+            <p id="weatherCurrentDesc" class="muted">--</p>
+          </div>
+          <div class="weather-current">
+            <p id="weatherTemp" class="weather-temp">--°</p>
+            <p id="weatherHumidity" class="weather-meta">湿度 --%</p>
+          </div>
+        </div>
+        <div class="weather-grid">
+          <article class="weather-slot">
+            <p class="weather-period">早上</p>
+            <p id="weatherMorning" class="weather-slot-value">--</p>
+          </article>
+          <article class="weather-slot">
+            <p class="weather-period">中午</p>
+            <p id="weatherAfternoon" class="weather-slot-value">--</p>
+          </article>
+          <article class="weather-slot">
+            <p class="weather-period">晚上</p>
+            <p id="weatherEvening" class="weather-slot-value">--</p>
+          </article>
+        </div>
+        <article class="weather-tomorrow">
+          <p class="label">Tomorrow</p>
+          <p id="weatherTomorrow" class="weather-tomorrow-value">明天 -- · --° / --°</p>
+        </article>
+      </section>
+
       <section class="panel voice-panel">
         <div class="voice-actions">
           <div class="voice-control">

@@ -13,6 +13,7 @@ import {
   saveEvents,
   toDateKey,
 } from "./storage.js";
+import { loadWeatherModule } from "./weather.js";
 
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
@@ -44,6 +45,15 @@ const elements = {
   rangeSegments: document.querySelectorAll(".range-segment"),
   loadSampleButton: document.querySelector("#loadSampleButton"),
   clearEventsButton: document.querySelector("#clearEventsButton"),
+  weatherPanel: document.querySelector("#weatherPanel"),
+  weatherLocation: document.querySelector("#weatherLocation"),
+  weatherCurrentDesc: document.querySelector("#weatherCurrentDesc"),
+  weatherTemp: document.querySelector("#weatherTemp"),
+  weatherHumidity: document.querySelector("#weatherHumidity"),
+  weatherMorning: document.querySelector("#weatherMorning"),
+  weatherAfternoon: document.querySelector("#weatherAfternoon"),
+  weatherEvening: document.querySelector("#weatherEvening"),
+  weatherTomorrow: document.querySelector("#weatherTomorrow"),
 };
 
 init();
@@ -56,6 +66,7 @@ function init() {
   setListeningUi(false);
   setVoiceStatus("idle");
   registerServiceWorker();
+  initWeather();
   render();
   setInterval(checkReminders, 15000);
   checkReminders();
@@ -64,6 +75,40 @@ function init() {
 function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   navigator.serviceWorker.register("/service-worker.js").catch(() => {});
+}
+
+async function initWeather() {
+  try {
+    const weather = await loadWeatherModule();
+    renderWeather(weather);
+  } catch {
+    elements.weatherLocation.textContent = "天气获取失败";
+    elements.weatherCurrentDesc.textContent = "请检查网络连接后刷新页面";
+    elements.weatherTemp.textContent = "--°";
+    elements.weatherHumidity.textContent = "湿度 --%";
+    elements.weatherMorning.textContent = "--";
+    elements.weatherAfternoon.textContent = "--";
+    elements.weatherEvening.textContent = "--";
+    elements.weatherTomorrow.textContent = "明天天气暂不可用";
+    elements.weatherPanel.classList.add("weather-error");
+  }
+}
+
+function renderWeather(weather) {
+  elements.weatherPanel.classList.remove("weather-error");
+  elements.weatherLocation.textContent = weather.locationName;
+  elements.weatherCurrentDesc.textContent = `现在 ${weather.current.label}`;
+  elements.weatherTemp.textContent = `${weather.current.temperature}°`;
+  elements.weatherHumidity.textContent = `湿度 ${weather.current.humidity}%`;
+  elements.weatherMorning.textContent = formatPeriodLine(weather.periods.morning);
+  elements.weatherAfternoon.textContent = formatPeriodLine(weather.periods.afternoon);
+  elements.weatherEvening.textContent = formatPeriodLine(weather.periods.evening);
+  elements.weatherTomorrow.textContent = `明天 ${weather.tomorrow.label} · ${weather.tomorrow.low}° / ${weather.tomorrow.high}°`;
+}
+
+function formatPeriodLine(period) {
+  if (period.temperature === "--") return "--";
+  return `${period.label} · ${period.temperature}°`;
 }
 
 function setupSpeechRecognition() {
