@@ -1,4 +1,5 @@
 # 声历 Voice Calendar
+网址:https://www.bilibili.com/video/BV1ppVS6mEBc/?vd_source=36e610b714f255e24092d763a1ac67d6https://www.bilibili.com/video/BV1ppVS6mEBc/?vd_source=36e610b714f255e24092d763a1ac67d6
 
 声历是一个以语音交互为核心的中文日历管理工具，面向“临时想到安排、双手被占用、快速确认今天事项”等真实场景，帮助用户用自然语言完成添加、删除、查看日程和到点提醒。
 
