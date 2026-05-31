@@ -129,8 +129,14 @@ const WEATHER_LABELS = {
   99: "强雷雨",
 };
 
+const RAIN_WEATHER_CODES = new Set([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82, 95, 96, 99]);
+
 export function weatherLabel(code) {
   return WEATHER_LABELS[code] ?? "未知";
+}
+
+export function isRainyWeather(code) {
+  return RAIN_WEATHER_CODES.has(code);
 }
 
 export async function loadWeatherModule() {
@@ -233,6 +239,7 @@ export function buildWeatherView(payload, locationName) {
 
   const tomorrow = {
     label: weatherLabel(payload.daily.weather_code[1]),
+    code: payload.daily.weather_code[1],
     high: Math.round(payload.daily.temperature_2m_max[1]),
     low: Math.round(payload.daily.temperature_2m_min[1]),
   };

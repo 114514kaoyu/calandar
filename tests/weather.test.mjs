@@ -2,12 +2,15 @@ import assert from "node:assert/strict";
 import {
   buildWeatherView,
   formatCityDistrict,
+  isRainyWeather,
   toSimplifiedChinese,
   weatherLabel,
 } from "../src/weather.js";
 
 assert.equal(weatherLabel(0), "晴");
 assert.equal(weatherLabel(61), "小雨");
+assert.equal(isRainyWeather(61), true);
+assert.equal(isRainyWeather(0), false);
 assert.equal(toSimplifiedChinese("東城區"), "东城区");
 assert.equal(
   formatCityDistrict({
@@ -57,5 +60,6 @@ assert.equal(view.periods.morning.temperature, 24);
 assert.equal(view.periods.afternoon.label, "多云");
 assert.equal(view.tomorrow.high, 27);
 assert.equal(view.tomorrow.label, "小雨");
+assert.equal(view.tomorrow.code, 61);
 
 console.log("Weather tests passed.");

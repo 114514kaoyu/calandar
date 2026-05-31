@@ -25,6 +25,10 @@
         </div>
       </header>
 
+      <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
+        当前离线，已保存的日程仍可查看和管理；天气与语音识别需要网络。
+      </div>
+
       <section id="notificationBanner" class="notification-banner hidden" role="status" aria-live="polite">
         <p id="notificationBannerText" class="notification-banner-text"></p>
         <div class="notification-banner-actions">
@@ -44,6 +48,7 @@
           <div class="weather-current">
             <p id="weatherTemp" class="weather-temp">--°</p>
             <p id="weatherHumidity" class="weather-meta">湿度 --%</p>
+            <button id="weatherRefreshButton" class="weather-refresh text-button hidden" type="button">刷新天气</button>
           </div>
         </div>
         <div class="weather-grid">
@@ -90,7 +95,7 @@
           <button id="runTextButton" class="secondary-button full" type="button">执行文字命令</button>
         </div>
         <p id="assistantReply" class="assistant-reply" role="status" aria-live="polite">我已准备好，请说出你的日程需求。</p>
-        <div id="deleteConfirmPanel" class="delete-confirm-panel hidden" aria-live="polite"></div>
+        <div id="deleteConfirmPanel" class="delete-confirm-panel hidden" aria-live="assertive"></div>
       </section>
 
       <section class="dashboard">
