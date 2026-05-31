@@ -42,7 +42,49 @@ button {
 .app-shell {
   width: min(1120px, calc(100% - 24px));
   margin: 0 auto;
-  padding: 20px 0 40px;
+  padding: 20px 0 calc(40px + env(safe-area-inset-bottom, 0px));
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+.notification-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  border: 1px solid #cfe0ff;
+  border-radius: 18px;
+  background: rgba(236, 243, 255, 0.95);
+}
+
+.notification-banner.hidden {
+  display: none;
+}
+
+.notification-banner-text {
+  margin: 0;
+  flex: 1;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--brand-dark);
+}
+
+.notification-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.text-button {
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 10px;
 }
 
 .mobile-header {
@@ -129,6 +171,25 @@ button {
 .weather-tomorrow-value {
   margin-top: 6px;
   color: var(--text);
+}
+
+.weather-footnote {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.weather-footnote.hidden {
+  display: none;
+}
+
+.weather-retry {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.weather-retry.hidden {
+  display: none;
 }
 
 .brand-block h1 {
@@ -833,5 +894,14 @@ select {
 
   .weather-grid {
     grid-template-columns: 1fr;
+  }
+
+  .notification-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .notification-banner-actions {
+    justify-content: flex-end;
   }
 }

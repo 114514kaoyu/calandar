@@ -143,7 +143,10 @@ export async function loadWeatherModule() {
     resolvePlaceName(location.latitude, location.longitude).catch(() => location.name),
   ]);
 
-  return buildWeatherView(payload, placeName);
+  return {
+    ...buildWeatherView(payload, placeName),
+    locationSource: location.source,
+  };
 }
 
 export async function resolvePlaceName(latitude, longitude) {
@@ -183,7 +186,9 @@ function extractDistrictName(payload) {
 }
 
 export async function resolveLocation() {
-  if (!navigator.geolocation) return DEFAULT_LOCATION;
+  if (!navigator.geolocation) {
+    return { ...DEFAULT_LOCATION, source: "fallback" };
+  }
 
   return new Promise((resolve) => {
     navigator.geolocation.getCurrentPosition(
@@ -192,8 +197,9 @@ export async function resolveLocation() {
           latitude: position.coords.latitude,
           longitude: position.coords.longitude,
           name: DEFAULT_LOCATION.name,
+          source: "geolocation",
         }),
-      () => resolve(DEFAULT_LOCATION),
+      () => resolve({ ...DEFAULT_LOCATION, source: "fallback" }),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   });
