@@ -28,6 +28,10 @@ export function parseCommand(rawText, now = new Date()) {
     return parseDeleteCommand(text, now);
   }
 
+  if (looksLikeCalendarCommand(text)) {
+    return parseCalendarCommand(text, now);
+  }
+
   if (looksLikeEditCommand(text)) {
     return parseEditCommand(text, now);
   }
@@ -44,7 +48,32 @@ export function parseCommand(rawText, now = new Date()) {
     type: "unknown",
     confidence: 0.2,
     rawText,
-    reason: "暂时只支持添加、删除、修改、查看日程和提醒",
+    reason: "暂时只支持添加、删除、修改、查看日程、日历查询和提醒",
+  };
+}
+
+function looksLikeCalendarCommand(text) {
+  if (/农历|什么日子|什么节气|二十四节气|今日黄历|查看日历|下个节气|下一个节气/.test(text)) {
+    return true;
+  }
+  if (/最近.*节日|本月.*节日|近期.*节日/.test(text)) return true;
+  return /查看|查询|看看/.test(text) && /黄历|日历/.test(text);
+}
+
+function parseCalendarCommand(text, now) {
+  let focus = "overview";
+  if (/节气/.test(text)) focus = "term";
+  if (/节日/.test(text)) focus = "festivals";
+
+  const parsedTime = parseDateTime(text, now);
+  const targetDate = parsedTime.date || now;
+
+  return {
+    type: "calendar",
+    confidence: 0.9,
+    rawText: text,
+    focus,
+    dateScope: dateKey(targetDate),
   };
 }
 

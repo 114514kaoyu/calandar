@@ -1,4 +1,5 @@
 import { parseCommand } from "./parser.js";
+import { buildCalendarSpeech, formatSolarShort, getCalendarInfo, getUpcomingFestivals } from "./calendar.js";
 import { buildSampleEvents } from "./sampleData.js";
 import {
   addEvent,
@@ -18,6 +19,7 @@ import { isRainyWeather, loadWeatherModule } from "./weather.js";
 const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
 const synth = window.speechSynthesis;
 const WEATHER_REFRESH_MS = 30 * 60 * 1000;
+let lastCalendarDateKey = "";
 
 const state = {
   events: loadEvents(),
@@ -65,6 +67,13 @@ const elements = {
   enableNotificationButton: document.querySelector("#enableNotificationButton"),
   dismissNotificationBanner: document.querySelector("#dismissNotificationBanner"),
   eventsPanel: document.querySelector(".events-panel"),
+  calendarPanel: document.querySelector("#calendarPanel"),
+  calendarSolarDate: document.querySelector("#calendarSolarDate"),
+  calendarWeekday: document.querySelector("#calendarWeekday"),
+  calendarStemZodiac: document.querySelector("#calendarStemZodiac"),
+  calendarTags: document.querySelector("#calendarTags"),
+  calendarTermLine: document.querySelector("#calendarTermLine"),
+  calendarUpcoming: document.querySelector("#calendarUpcoming"),
 };
 
 init();
@@ -81,6 +90,7 @@ function init() {
   initWeather();
   setInterval(initWeather, WEATHER_REFRESH_MS);
   updateNotificationBanner();
+  renderCalendarPanel();
   render();
   setInterval(checkReminders, 15000);
   checkReminders();
@@ -287,6 +297,8 @@ function runCommand(text) {
     handleEdit(intent);
   } else if (intent.type === "list") {
     handleList(intent);
+  } else if (intent.type === "calendar") {
+    handleCalendar(intent);
   } else {
     setVoiceStatus("error");
     setReply(intent.reason || "抱歉，我没有理解这条命令。请尝试说：明天下午三点提醒我开会。");
@@ -428,6 +440,77 @@ function handleList(intent) {
   const tip = getUmbrellaTipForEvents(events);
   setReply(`找到 ${events.length} 个日程：${summary}${events.length > 4 ? "。" : ""}${tip}`);
   scrollToEventsPanel();
+}
+
+function handleCalendar(intent) {
+  const targetDate = intent.dateScope ? parseDateScope(intent.dateScope) : new Date();
+  const info = getCalendarInfo(targetDate);
+
+  if (intent.focus === "term") {
+    if (info.solarTerm) {
+      setReply(`${info.solar.formatted}是${info.solarTerm}。`);
+      return;
+    }
+    if (info.nextSolarTerm) {
+      setReply(
+        `${info.solar.formatted}还没有到节气，下一个节气是${info.nextSolarTerm.name}，还有 ${info.nextSolarTerm.daysAway} 天。`,
+      );
+      return;
+    }
+    setReply("暂时无法获取节气信息。");
+    return;
+  }
+
+  if (intent.focus === "festivals") {
+    const festivals = getUpcomingFestivals(new Date(), 60);
+    if (!festivals.length) {
+      setReply("未来两个月内没有收录的常见节日。");
+      return;
+    }
+    const summary = festivals
+      .slice(0, 5)
+      .map((item) => `${item.name}（${item.solarLabel}${item.daysAway === 0 ? "，今天" : `，${item.daysAway} 天后`}）`)
+      .join("；");
+    setReply(`近期节日：${summary}。`);
+    return;
+  }
+
+  setReply(buildCalendarSpeech(info));
+  elements.calendarPanel?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function parseDateScope(dateScope) {
+  const [year, month, day] = dateScope.split("-").map(Number);
+  return new Date(year, month - 1, day, 12, 0, 0);
+}
+
+function renderCalendarPanel(now = new Date()) {
+  const info = getCalendarInfo(now);
+  elements.calendarSolarDate.textContent = info.solar.formatted;
+  elements.calendarWeekday.textContent = info.solar.weekdayLabel;
+  elements.calendarStemZodiac.textContent = `${info.heavenlyStem}${info.zodiac}年`;
+
+  elements.calendarTags.innerHTML = info.tags
+    .map((tag) => `<span class="calendar-tag${info.holidays.includes(tag) ? " festival" : ""}">${escapeHtml(tag)}</span>`)
+    .join("");
+
+  if (info.solarTerm) {
+    elements.calendarTermLine.textContent = `今日节气：${info.solarTerm}`;
+  } else if (info.nextSolarTerm) {
+    elements.calendarTermLine.textContent = `下一个节气：${info.nextSolarTerm.name}（${formatSolarShort(info.nextSolarTerm.date)}，还有 ${info.nextSolarTerm.daysAway} 天）`;
+  } else {
+    elements.calendarTermLine.textContent = "";
+  }
+
+  const festivals = getUpcomingFestivals(now, 45).filter((item) => item.daysAway > 0).slice(0, 3);
+  if (!festivals.length) {
+    elements.calendarUpcoming.textContent = "未来 45 天暂无收录的常见节日";
+    return;
+  }
+
+  elements.calendarUpcoming.textContent = `近期节日：${festivals
+    .map((item) => `${item.name} ${item.solarLabel}`)
+    .join(" · ")}`;
 }
 
 function syncListRange(intent) {
@@ -702,15 +785,20 @@ function renderEvents() {
   elements.eventList.innerHTML = events
     .map((event) => {
       const meta = buildEventMeta(event.startAt);
+      const calendar = getCalendarInfo(new Date(event.startAt));
+      const calendarBadge = calendar.holidays.length
+        ? `<span class="event-badge calendar-badge festival">${escapeHtml(calendar.holidays[0])}</span>`
+        : `<span class="event-badge calendar-badge">${escapeHtml(calendar.lunar.formattedShort)}</span>`;
       return `
         <article class="event-card card-enter">
           <div class="event-main">
             <div class="event-badges">
               <span class="event-badge day-badge">${meta.dayLabel}</span>
+              ${calendarBadge}
               ${event.reminded ? '<span class="event-badge status-badge reminded">已提醒</span>' : `<span class="event-badge status-badge">${meta.untilLabel}</span>`}
             </div>
             <h3 class="event-title">${escapeHtml(event.title)}</h3>
-            <p class="event-time">${formatDateTime(event.startAt)}</p>
+            <p class="event-time">${formatDateTime(event.startAt)} · ${calendar.solar.weekdayLabel}</p>
           </div>
           <button class="delete-event" type="button" data-id="${event.id}">删除</button>
         </article>
@@ -828,10 +916,17 @@ function setVoiceStatus(status) {
 }
 
 function updateClock() {
+  const now = new Date();
   elements.clock.textContent = new Intl.DateTimeFormat("zh-CN", {
     hour: "2-digit",
     minute: "2-digit",
-  }).format(new Date());
+  }).format(now);
+
+  const dateKey = toDateKey(now);
+  if (dateKey !== lastCalendarDateKey) {
+    lastCalendarDateKey = dateKey;
+    renderCalendarPanel(now);
+  }
 }
 
 function formatDateTime(value) {
@@ -880,6 +975,7 @@ function intentLabel(type) {
     delete: "删除日程",
     edit: "修改日程",
     list: "查看日程",
+    calendar: "日历查询",
     unknown: "未识别",
   }[type] || "未知";
 }
