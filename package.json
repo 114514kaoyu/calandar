@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node scripts/serve.mjs",
-    "test": "node tests/parser.test.mjs && node tests/sampleData.test.mjs"
+    "test": "node tests/parser.test.mjs && node tests/sampleData.test.mjs && node tests/weather.test.mjs"
   },
   "keywords": [
     "calendar",

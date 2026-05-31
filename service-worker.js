@@ -1,4 +1,4 @@
-const CACHE_NAME = "voice-calendar-v1";
+const CACHE_NAME = "voice-calendar-v2";
 const ASSETS = [
   "/",
   "/index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "/src/parser.js",
   "/src/storage.js",
   "/src/sampleData.js",
+  "/src/weather.js",
 ];
 
 self.addEventListener("install", (event) => {
