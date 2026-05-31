@@ -14,6 +14,26 @@ assert.equal(relative.type, "add");
 assert.equal(relative.title, "喝水");
 assert.equal(new Date(relative.startAt).getMinutes(), 30);
 
+const halfHourPhrase = parseCommand("半个小时后提醒我喝水", base);
+assert.equal(halfHourPhrase.type, "add");
+assert.equal(halfHourPhrase.title, "喝水");
+assert.equal(new Date(halfHourPhrase.startAt).getMinutes(), 30);
+
+const halfClock = parseCommand("半个钟后提醒我开会", base);
+assert.equal(halfClock.type, "add");
+assert.equal(halfClock.title, "开会");
+assert.equal(new Date(halfClock.startAt).getMinutes(), 30);
+
+const oneHourColloquial = parseCommand("一个钟后提醒我提交日报", base);
+assert.equal(oneHourColloquial.type, "add");
+assert.equal(oneHourColloquial.title, "提交日报");
+assert.equal(new Date(oneHourColloquial.startAt).getHours(), 11);
+
+const soonPhrase = parseCommand("一会儿后提醒我站起来活动", base);
+assert.equal(soonPhrase.type, "add");
+assert.equal(soonPhrase.title, "站起来活动");
+assert.equal(new Date(soonPhrase.startAt).getMinutes(), 10);
+
 const list = parseCommand("查看今天日程", base);
 assert.equal(list.type, "list");
 assert.equal(list.scope, "today");

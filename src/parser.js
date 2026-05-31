@@ -278,20 +278,32 @@ export function parseDateTime(text, now = new Date()) {
 }
 
 function parseRelativeTime(text, now) {
-  const match = text.match(/(?:(\d+)|([一二两三四五六七八九十半]{1,3}))(分钟|小时|天|周)后/);
+  const date = new Date(now);
+  date.setSeconds(0, 0);
+
+  const halfHour = text.match(/半(?:个)?(?:小时|钟)(?:钟)?后/);
+  if (halfHour) {
+    date.setMinutes(date.getMinutes() + 30);
+    return { date, matchedText: halfHour[0] };
+  }
+
+  const fuzzySoon = text.match(/(?:一会儿|一会|过会儿|过一会|待会儿|待会)后/);
+  if (fuzzySoon) {
+    date.setMinutes(date.getMinutes() + 10);
+    return { date, matchedText: fuzzySoon[0] };
+  }
+
+  const match = text.match(/(?:(\d+)|([一二两三四五六七八九十]{1,3}))个?(分钟|分|小时|钟头|钟|天|日|周|星期)后/);
   if (!match) return { date: null, matchedText: "" };
 
-  const amountText = match[1] || match[2];
-  const amount = numberFromMixed(amountText);
+  const amount = numberFromMixed(match[1] || match[2]);
   if (!amount) return { date: null, matchedText: "" };
 
-  const date = new Date(now);
-  if (amountText === "半" && match[3] === "小时") date.setMinutes(date.getMinutes() + 30);
-  if (match[3] === "分钟") date.setMinutes(date.getMinutes() + amount);
-  if (amountText !== "半" && match[3] === "小时") date.setHours(date.getHours() + amount);
-  if (match[3] === "天") date.setDate(date.getDate() + amount);
-  if (match[3] === "周") date.setDate(date.getDate() + amount * 7);
-  date.setSeconds(0, 0);
+  const unit = match[3];
+  if (unit === "分钟" || unit === "分") date.setMinutes(date.getMinutes() + amount);
+  if (unit === "小时" || unit === "钟头" || unit === "钟") date.setHours(date.getHours() + amount);
+  if (unit === "天" || unit === "日") date.setDate(date.getDate() + amount);
+  if (unit === "周" || unit === "星期") date.setDate(date.getDate() + amount * 7);
 
   return { date, matchedText: match[0] };
 }
@@ -362,7 +374,9 @@ function stripTimeWords(text, matchedTime = "") {
     .replace(matchedTime, " ")
     .replace(/今天|今日|明天|明日|后天/g, " ")
     .replace(/(上午|早上|中午|下午|晚上|今晚|凌晨)?\s*[一二两三四五六七八九十\d]{1,3}(点|:|：)(半|一刻|三刻|[一二两三四五六七八九十\d]{0,3}(分|分钟)?)?/g, " ")
-    .replace(/[一二两三四五六七八九十\d]+(分钟|小时|天|周)后/g, " ")
+    .replace(/半(?:个)?(?:小时|钟)(?:钟)?后/g, " ")
+    .replace(/(?:一会儿|一会|过会儿|过一会|待会儿|待会)后/g, " ")
+    .replace(/[一二两三四五六七八九十\d]+个?(分钟|分|小时|钟头|钟|天|日|周|星期)后/g, " ")
     .replace(/[一二两三四五六七八九十\d]{1,3}月[一二两三四五六七八九十\d]{1,3}[号日]?/g, " ")
     .replace(/(下周|这周|本周|周|星期)[一二三四五六日天]/g, " ")
     .replace(/\s+/g, " ");
