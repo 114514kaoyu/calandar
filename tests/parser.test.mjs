@@ -84,4 +84,17 @@ assert.equal(editPhrase.type, "edit");
 assert.equal(editPhrase.keyword, "项目评审");
 assert.equal(new Date(editPhrase.startAt).getHours(), 16);
 
+const calendar = parseCommand("今天什么日子", base);
+assert.equal(calendar.type, "calendar");
+assert.equal(calendar.focus, "overview");
+assert.equal(calendar.dateScope, "2026-05-29");
+
+const solarTerm = parseCommand("今天是什么节气", base);
+assert.equal(solarTerm.type, "calendar");
+assert.equal(solarTerm.focus, "term");
+
+const festivals = parseCommand("最近有什么节日", base);
+assert.equal(festivals.type, "calendar");
+assert.equal(festivals.focus, "festivals");
+
 console.log("Parser tests passed.");

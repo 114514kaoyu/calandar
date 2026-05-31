@@ -107,7 +107,100 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: 16px;
+  margin-bottom: 12px;
+}
+
+.calendar-panel {
   margin-bottom: 16px;
+  padding: 20px;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), rgba(255, 248, 232, 0.96));
+  border: 1px solid #eadfce;
+}
+
+.calendar-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.calendar-solar-date {
+  margin: 4px 0 6px;
+  font-size: clamp(28px, 7vw, 40px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.calendar-weekday {
+  margin: 0;
+  color: var(--brand-dark);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.calendar-clock-block {
+  text-align: right;
+}
+
+.calendar-clock {
+  margin: 0;
+  font-size: clamp(34px, 8vw, 48px);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--brand-dark);
+}
+
+.calendar-stem-zodiac {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.calendar-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.calendar-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(55, 88, 249, 0.08);
+  color: var(--brand-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.calendar-tag.festival {
+  background: rgba(209, 67, 39, 0.12);
+  color: #b42318;
+}
+
+.calendar-term-line,
+.calendar-upcoming {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.calendar-term-line + .calendar-upcoming {
+  margin-top: 6px;
+}
+
+.event-badge.calendar-badge {
+  background: rgba(255, 244, 224, 0.95);
+  color: #8a5a17;
+}
+
+.event-badge.calendar-badge.festival {
+  background: rgba(209, 67, 39, 0.12);
+  color: #b42318;
 }
 
 .weather-panel {
@@ -928,5 +1021,13 @@ select {
 
   .notification-banner-actions {
     justify-content: flex-end;
+  }
+
+  .calendar-top {
+    flex-direction: column;
+  }
+
+  .calendar-clock-block {
+    text-align: left;
   }
 }

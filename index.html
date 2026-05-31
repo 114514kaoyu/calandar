@@ -21,9 +21,25 @@
         </div>
         <div class="header-meta">
           <span id="supportBadge" class="badge">检测语音能力中</span>
-          <p id="clock" class="clock">--:--</p>
         </div>
       </header>
+
+      <section id="calendarPanel" class="calendar-panel panel" aria-live="polite">
+        <div class="calendar-top">
+          <div class="calendar-solar-block">
+            <p class="label">今日日历</p>
+            <p id="calendarSolarDate" class="calendar-solar-date">----年--月--日</p>
+            <p id="calendarWeekday" class="calendar-weekday">星期--</p>
+          </div>
+          <div class="calendar-clock-block">
+            <p id="clock" class="clock calendar-clock">--:--</p>
+            <p id="calendarStemZodiac" class="calendar-stem-zodiac">----</p>
+          </div>
+        </div>
+        <div id="calendarTags" class="calendar-tags"></div>
+        <p id="calendarTermLine" class="calendar-term-line muted"></p>
+        <p id="calendarUpcoming" class="calendar-upcoming muted"></p>
+      </section>
 
       <div id="offlineBanner" class="offline-banner hidden" role="status" aria-live="polite">
         当前离线，已保存的日程仍可查看和管理；天气与语音识别需要网络。
@@ -120,6 +136,8 @@
           </div>
           <div class="quick-actions">
             <button class="quick-action" type="button" data-command="查看今天日程">查看今天</button>
+            <button class="quick-action" type="button" data-command="今天什么日子">今日黄历</button>
+            <button class="quick-action" type="button" data-command="最近有什么节日">近期节日</button>
             <button class="quick-action" type="button" data-command="明天下午三点提醒我参加项目评审">快速添加</button>
             <button class="quick-action" type="button" data-command="查询未来一周安排">查看 7 天</button>
           </div>
@@ -134,8 +152,9 @@
           <section class="quick-examples">
             <p class="label">Try These</p>
             <div class="example-row">
-              <button class="example-chip" data-command="明天下午三点提醒我参加项目评审">明天下午三点提醒我参加项目评审</button>
-              <button class="example-chip" data-command="半小时后提醒我喝水">半小时后提醒我喝水</button>
+              <button class="example-chip" data-command="今天什么日子">今天什么日子</button>
+              <button class="example-chip" data-command="今天是什么节气">今天是什么节气</button>
+              <button class="example-chip" data-command="最近有什么节日">最近有什么节日</button>
               <button class="example-chip" data-command="查看今天日程">查看今天日程</button>
               <button class="example-chip" data-command="删除明天的项目评审">删除明天的项目评审</button>
               <button class="example-chip" data-command="把明天下午三点的项目评审改到四点">把明天下午三点的项目评审改到四点</button>
@@ -148,6 +167,12 @@
               <strong>可以这样对声历说</strong>
             </summary>
             <div class="help-grid">
+              <article class="help-card">
+                <h3>日历查询</h3>
+                <p>“今天什么日子”</p>
+                <p>“今天是什么节气”</p>
+                <p>“最近有什么节日”</p>
+              </article>
               <article class="help-card">
                 <h3>添加提醒</h3>
                 <p>“明天下午三点提醒我参加项目评审”</p>
